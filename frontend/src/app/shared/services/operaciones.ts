@@ -1,169 +1,89 @@
-import { Injectable, inject } from '@angular/core';
-import { Movimiento, Operacion, TipoMovimiento, TipoOperacion } from '@shared/models/inventario';
+import { HttpClient } from '@angular/common/http';
+import { inject, Injectable } from '@angular/core';
+import { forkJoin, map, Observable, switchMap } from 'rxjs';
+import { API_URL } from '@core/config/api';
+import { Operacion, PeticionOperacion, TipoOperacion } from '@shared/models/inventario';
 import { Catalogos } from '@shared/services/catalogos';
 
-// Datos de ejemplo. Con el backend, esta clase pedirá las operaciones a la API.
+interface OperacionApi {
+  id: number;
+  tipo: TipoOperacion;
+  numero: number;
+  fecha: string;
+  motivo: string;
+  tipoDocumento: string | null;
+  serie: string | null;
+  numeroDocumento: string | null;
+  area: string | null;
+  receptor: string | null;
+  observaciones: string | null;
+  usuario: string;
+  estado: 'ACTIVA' | 'ANULADA';
+  movimientos: {
+    codigo: string;
+    material: string;
+    unidadMedida: string;
+    almacen: string;
+    tipo: 'AUMENTO' | 'DISMINUCION';
+    cantidad: number;
+  }[];
+}
+
+function aOperacion(o: OperacionApi): Operacion {
+  const numeroDoc = [o.serie, o.numeroDocumento].filter(Boolean).join('-');
+  return {
+    id: o.id,
+    numero: o.numero,
+    tipo: o.tipo,
+    estado: o.estado,
+    fecha: o.fecha,
+    documento: [o.tipoDocumento, numeroDoc].filter(Boolean).join(' '),
+    motivo: o.motivo,
+    registradoPor: o.usuario,
+    observaciones: o.observaciones ?? '',
+    area: o.area ?? undefined,
+    receptor: o.receptor ?? undefined,
+    movimientos: o.movimientos.map((m) => ({
+      codigo: m.codigo,
+      material: m.material,
+      unidad: m.unidadMedida,
+      almacen: m.almacen,
+      tipo: m.tipo,
+      cantidad: m.cantidad,
+    })),
+  };
+}
+
+// Las operaciones activas se cargan de la API y se guardan aquí; las pantallas las leen con todas(), porTipo() y ultimas()
 @Injectable({ providedIn: 'root' })
 export class Operaciones {
+  private http = inject(HttpClient);
   private catalogos = inject(Catalogos);
 
-  // Arma un movimiento tomando el nombre y la unidad del catálogo
-  private m(codigo: string, almacen: string, tipo: TipoMovimiento, cantidad: number): Movimiento {
-    const mat = this.catalogos.materiales.find((x) => x.codigo === codigo)!;
-    return { codigo, material: mat.nombre, unidad: mat.unidad, almacen, tipo, cantidad };
+  private datos: Operacion[] = [];
+
+  cargar(): Observable<void> {
+    return this.http
+      .get<OperacionApi[]>(`${API_URL}/operaciones`, {
+        params: { estado: 'ACTIVA', limite: 500 },
+      })
+      .pipe(
+        map((lista) => {
+          this.datos = lista.map(aOperacion);
+        }),
+      );
   }
 
-  private datos: Operacion[] = [
-    {
-      id: 135,
-      tipo: 'INGRESO',
-      fecha: '2026-11-20',
-      documento: 'Factura F001-000125',
-      motivo: 'Compra',
-      registradoPor: 'Rony Castro',
-      observaciones: 'Compra de materiales para mantenimiento.',
-      movimientos: [
-        this.m('MAT-001', 'Almacén Central', 'AUMENTO', 25),
-        this.m('MAT-002', 'Almacén Central', 'AUMENTO', 10),
-        this.m('MAT-003', 'Almacén Central', 'AUMENTO', 100),
-        this.m('MAT-004', 'Almacén Central', 'AUMENTO', 20),
-        this.m('MAT-005', 'Almacén Central', 'AUMENTO', 6),
-      ],
-    },
-    {
-      id: 134,
-      tipo: 'INGRESO',
-      fecha: '2026-11-18',
-      documento: 'Guía de remisión 001-0452',
-      motivo: 'Compra',
-      registradoPor: 'Ana Torres',
-      observaciones: '',
-      movimientos: [
-        this.m('MAT-004', 'Almacén Central', 'AUMENTO', 30),
-        this.m('MAT-003', 'Almacén Central', 'AUMENTO', 50),
-      ],
-    },
-    {
-      id: 133,
-      tipo: 'INGRESO',
-      fecha: '2026-11-12',
-      documento: '',
-      motivo: 'Donación',
-      registradoPor: 'Rony Castro',
-      observaciones: 'Registro sin documento de respaldo.',
-      movimientos: [this.m('MAT-005', 'Almacén Campo', 'AUMENTO', 5)],
-    },
-    {
-      id: 231,
-      tipo: 'SALIDA',
-      fecha: '2026-11-19',
-      documento: 'Requerimiento 089',
-      motivo: 'Consumo',
-      registradoPor: 'Rony Castro',
-      observaciones: '',
-      area: 'Mantenimiento',
-      receptor: 'Luis Rojas',
-      movimientos: [
-        this.m('MAT-002', 'Almacén Campo', 'DISMINUCION', 2),
-        this.m('MAT-001', 'Almacén Campo', 'DISMINUCION', 4),
-        this.m('MAT-005', 'Almacén Campo', 'DISMINUCION', 1),
-      ],
-    },
-    {
-      id: 230,
-      tipo: 'SALIDA',
-      fecha: '2026-11-17',
-      documento: 'Requerimiento 088',
-      motivo: 'Entrega a personal o área',
-      registradoPor: 'Ana Torres',
-      observaciones: '',
-      area: 'Conservación',
-      receptor: 'María Quispe',
-      movimientos: [
-        this.m('MAT-001', 'Almacén Central', 'DISMINUCION', 5),
-        this.m('MAT-004', 'Almacén Central', 'DISMINUCION', 3),
-      ],
-    },
-    {
-      id: 229,
-      tipo: 'SALIDA',
-      fecha: '2026-11-11',
-      documento: '',
-      motivo: 'Baja o merma',
-      registradoPor: 'Rony Castro',
-      observaciones: 'Material deteriorado en almacén.',
-      movimientos: [this.m('MAT-003', 'Almacén Central', 'DISMINUCION', 10)],
-    },
-    {
-      id: 34,
-      tipo: 'TRANSFERENCIA',
-      fecha: '2026-11-18',
-      documento: 'Guía interna 018',
-      motivo: 'Abastecimiento de obra / sede',
-      registradoPor: 'Rony Castro',
-      observaciones: '',
-      movimientos: [
-        this.m('MAT-003', 'Almacén Central', 'DISMINUCION', 20),
-        this.m('MAT-003', 'Almacén Vichama', 'AUMENTO', 20),
-        this.m('MAT-004', 'Almacén Central', 'DISMINUCION', 6),
-        this.m('MAT-004', 'Almacén Vichama', 'AUMENTO', 6),
-      ],
-    },
-    {
-      id: 33,
-      tipo: 'TRANSFERENCIA',
-      fecha: '2026-11-14',
-      documento: 'Acta de entrega 009',
-      motivo: 'Reubicación',
-      registradoPor: 'Ana Torres',
-      observaciones: '',
-      movimientos: [
-        this.m('MAT-001', 'Almacén Central', 'DISMINUCION', 10),
-        this.m('MAT-001', 'Almacén Campo', 'AUMENTO', 10),
-        this.m('MAT-005', 'Almacén Central', 'DISMINUCION', 3),
-        this.m('MAT-005', 'Almacén Campo', 'AUMENTO', 3),
-      ],
-    },
-    {
-      id: 32,
-      tipo: 'TRANSFERENCIA',
-      fecha: '2026-11-09',
-      documento: '',
-      motivo: 'Devolución a almacén central',
-      registradoPor: 'Rony Castro',
-      observaciones: '',
-      movimientos: [
-        this.m('MAT-002', 'Almacén Campo', 'DISMINUCION', 2),
-        this.m('MAT-002', 'Almacén Central', 'AUMENTO', 2),
-      ],
-    },
-    {
-      id: 12,
-      tipo: 'AJUSTE',
-      fecha: '2026-11-15',
-      documento: 'ACTA-014',
-      motivo: 'Regularización por diferencia física',
-      registradoPor: 'Rony Castro',
-      observaciones: 'Conteo físico supervisado por Administración.',
-      movimientos: [this.m('MAT-001', 'Almacén Central', 'DISMINUCION', 1)],
-    },
-    {
-      id: 11,
-      tipo: 'AJUSTE',
-      fecha: '2026-10-01',
-      documento: 'INV-Q3-2026',
-      motivo: 'Inventario general trimestral',
-      registradoPor: 'Ana Torres',
-      observaciones: 'Conteo general del tercer trimestre.',
-      movimientos: [
-        this.m('MAT-001', 'Almacén Campo', 'AUMENTO', 2),
-        this.m('MAT-002', 'Almacén Campo', 'DISMINUCION', 1),
-        this.m('MAT-005', 'Almacén Campo', 'AUMENTO', 1),
-      ],
-    },
-  ];
+  // Registra en la API y luego refresca operaciones y stock para que las listas muestren el cambio
+  registrar(peticion: PeticionOperacion): Observable<Operacion> {
+    return this.http.post<OperacionApi>(`${API_URL}/operaciones`, peticion).pipe(
+      map(aOperacion),
+      switchMap((creada) =>
+        forkJoin([this.cargar(), this.catalogos.recargarStock()]).pipe(map(() => creada)),
+      ),
+    );
+  }
 
-  // Más recientes primero
   todas(): Operacion[] {
     return [...this.datos].sort((a, b) => b.fecha.localeCompare(a.fecha) || b.id - a.id);
   }

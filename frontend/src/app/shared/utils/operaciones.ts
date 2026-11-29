@@ -22,7 +22,7 @@ export const COLOR_ETIQUETA: Record<TipoOperacion, string> = {
 };
 
 export function titulo(op: Operacion): string {
-  return `${NOMBRE_TIPO[op.tipo]} N.º ${op.id}`;
+  return `${NOMBRE_TIPO[op.tipo]} N.º ${op.numero}`;
 }
 
 // Un almacén, "Varios almacenes", o "Origen → Destino" en transferencias

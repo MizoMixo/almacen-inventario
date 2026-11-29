@@ -1,4 +1,5 @@
 export interface Material {
+  id: number;
   codigo: string;
   nombre: string;
   unidad: string;
@@ -23,7 +24,9 @@ export interface Movimiento {
 // Una operación agrupa varios movimientos
 export interface Operacion {
   id: number;
+  numero: number; // numeración propia por tipo (Ingreso N.º 135, Salida N.º 231...)
   tipo: TipoOperacion;
+  estado: 'ACTIVA' | 'ANULADA';
   fecha: string;
   documento: string;
   motivo: string;
@@ -32,4 +35,34 @@ export interface Operacion {
   area?: string;
   receptor?: string;
   movimientos: Movimiento[];
+}
+
+// Lo que se envía a POST /api/operaciones
+export interface PeticionOperacion {
+  tipo: TipoOperacion;
+  fecha: string;
+  motivoId: number | null;
+  tipoDocumentoId: number | null;
+  serie: string | null;
+  numeroDocumento: string | null;
+  almacenId?: number | null;
+  almacenDestinoId?: number | null;
+  areaId?: number | null;
+  receptorId?: number | null;
+  observaciones: string | null;
+  items: {
+    materialId: number;
+    almacenId?: number | null;
+    cantidad: number;
+    nota?: string | null;
+  }[];
+}
+
+// Material con stock bajo el mínimo o agotado (sección de Inicio)
+export interface StockCritico {
+  nombre: string;
+  almacen: string;
+  actual: number;
+  minimo: number;
+  unidad: string;
 }

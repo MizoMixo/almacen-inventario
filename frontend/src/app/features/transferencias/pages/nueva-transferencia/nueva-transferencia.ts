@@ -1,7 +1,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { LucidePlus, LucideTrash } from '@lucide/angular';
-import { Sesion } from '@core/auth/sesion';
+
 import { Material } from '@shared/models/inventario';
 import { Catalogos } from '@shared/services/catalogos';
 import { BuscadorMateriales } from '@shared/components/buscador-materiales/buscador-materiales';
@@ -17,6 +17,9 @@ import {
   irAlPrimerError,
   limpiarNumero,
 } from '@shared/utils/validaciones';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Operaciones } from '@shared/services/operaciones';
+import { mensajeError } from '@shared/utils/errores';
 
 interface Linea {
   material: Material;
@@ -38,7 +41,7 @@ interface Linea {
   styleUrl: './nueva-transferencia.css',
 })
 export class NuevaTransferencia {
-  private sesion = inject(Sesion);
+  private operaciones = inject(Operaciones);
   private catalogos = inject(Catalogos);
 
   // Catálogos (vienen del servicio)
@@ -64,7 +67,7 @@ export class NuevaTransferencia {
   error = signal('');
   guardado = signal(false);
   numeroGuardado = signal(0);
-  private contador = 35; // número provisional; el real lo asignará el backend
+  enviando = signal(false);
 
   clase = claseCampo;
   claseLinea = claseCampoTabla;
@@ -165,7 +168,7 @@ export class NuevaTransferencia {
 
   // ---------- Guardar ----------
   guardar() {
-    if (this.guardado()) return;
+    if (this.guardado() || this.enviando()) return;
     this.intentado.set(true);
 
     if (!this.formularioValido()) {
@@ -174,23 +177,36 @@ export class NuevaTransferencia {
       return;
     }
     this.error.set('');
+    this.enviando.set(true);
 
-    // Por ahora solo se muestra en la consola (F12). Con el backend, aquí se enviará.
-    console.log('Transferencia lista para guardar:', {
-      fecha: this.fecha,
-      origen: this.origen(),
-      destino: this.destino,
-      motivo: this.motivo,
-      tipoDocumento: this.tipoDocumento,
-      numeroDocumento: this.numeroDocumento,
-      observaciones: this.observaciones,
-      usuario: this.sesion.nombre,
-      lineas: this.lineas(),
-    });
-
-    this.numeroGuardado.set(this.contador++);
-    this.guardado.set(true);
-    irAId('mensaje-guardado');
+    this.operaciones
+      .registrar({
+        tipo: 'TRANSFERENCIA',
+        fecha: this.fecha,
+        motivoId: this.catalogos.idMotivo('TRANSFERENCIA', this.motivo),
+        tipoDocumentoId: this.catalogos.idTipoDocumento(this.tipoDocumento),
+        serie: null,
+        numeroDocumento: this.numeroDocumento.trim(),
+        almacenId: this.catalogos.idAlmacen(this.origen()),
+        almacenDestinoId: this.catalogos.idAlmacen(this.destino),
+        observaciones: this.observaciones.trim() || null,
+        items: this.lineas().map((l) => ({
+          materialId: l.material.id,
+          cantidad: l.cantidad ?? 0,
+        })),
+      })
+      .subscribe({
+        next: (op) => {
+          this.numeroGuardado.set(op.numero);
+          this.guardado.set(true);
+          this.enviando.set(false);
+          irAId('mensaje-guardado');
+        },
+        error: (e: HttpErrorResponse) => {
+          this.enviando.set(false);
+          this.error.set(mensajeError(e));
+        },
+      });
   }
 
   nuevaTransferencia() {

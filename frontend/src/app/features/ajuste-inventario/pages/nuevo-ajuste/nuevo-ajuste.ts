@@ -2,7 +2,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { LucideDownload, LucidePlus, LucideTrash } from '@lucide/angular';
-import { Sesion } from '@core/auth/sesion';
+
 import { Material } from '@shared/models/inventario';
 import { Catalogos } from '@shared/services/catalogos';
 import { BuscadorMateriales } from '@shared/components/buscador-materiales/buscador-materiales';
@@ -16,6 +16,9 @@ import {
   irAId,
   irAlPrimerError,
 } from '@shared/utils/validaciones';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Operaciones } from '@shared/services/operaciones';
+import { mensajeError } from '@shared/utils/errores';
 
 interface Linea {
   material: Material;
@@ -40,7 +43,7 @@ interface Linea {
 })
 export class NuevoAjuste {
   private route = inject(ActivatedRoute);
-  private sesion = inject(Sesion);
+  private operaciones = inject(Operaciones);
   private catalogos = inject(Catalogos);
 
   // Catálogos (vienen del servicio)
@@ -66,7 +69,7 @@ export class NuevoAjuste {
   error = signal('');
   guardado = signal(false);
   numeroGuardado = signal(0);
-  private contador = 13; // número provisional; el real lo asignará el backend
+  enviando = signal(false);
 
   clase = claseCampo;
   claseLinea = claseCampoTabla;
@@ -220,7 +223,7 @@ export class NuevoAjuste {
 
   // ---------- Guardar ----------
   guardar() {
-    if (this.guardado()) return;
+    if (this.guardado() || this.enviando()) return;
     this.intentado.set(true);
 
     if (!this.formularioValido()) {
@@ -229,36 +232,44 @@ export class NuevoAjuste {
       return;
     }
 
-    // Solo las líneas con diferencia generan movimientos
-    const movimientos = this.lineas()
-      .map((l) => ({ l, d: this.diferencia(l)! }))
-      .filter((x) => x.d !== 0)
-      .map((x) => ({
-        material: x.l.material.codigo,
-        tipo: x.d > 0 ? 'AUMENTO' : 'DISMINUCION',
-        cantidad: Math.abs(x.d),
-        nota: x.l.nota,
-      }));
-    if (movimientos.length === 0) {
+    // Solo las líneas con diferencia generan movimientos (el backend vuelve a calcularlo)
+    const hayDiferencias = this.lineas().some((l) => (this.diferencia(l) ?? 0) !== 0);
+    if (!hayDiferencias) {
       this.error.set('No hay diferencias que aplicar: todo coincide con el stock del sistema.');
       return;
     }
     this.error.set('');
+    this.enviando.set(true);
 
-    // Por ahora solo se muestra en la consola (F12). Con el backend, aquí se enviará.
-    console.log('Ajuste listo para guardar:', {
-      fecha: this.fecha,
-      almacen: this.almacen(),
-      tipo: this.tipo,
-      documento: this.documento,
-      justificacion: this.justificacion,
-      usuario: this.sesion.nombre,
-      movimientos,
-    });
-
-    this.numeroGuardado.set(this.contador++);
-    this.guardado.set(true);
-    irAId('mensaje-guardado');
+    this.operaciones
+      .registrar({
+        tipo: 'AJUSTE',
+        fecha: this.fecha,
+        motivoId: this.catalogos.idMotivo('AJUSTE', this.tipo),
+        tipoDocumentoId: null,
+        serie: null,
+        numeroDocumento: this.documento.trim() || null, // en los ajustes guarda el acta
+        almacenId: this.catalogos.idAlmacen(this.almacen()),
+        observaciones: this.justificacion.trim() || null,
+        // "cantidad" es el stock FÍSICO contado; el backend calcula la diferencia
+        items: this.lineas().map((l) => ({
+          materialId: l.material.id,
+          cantidad: l.fisico ?? 0,
+          nota: l.nota.trim() || null,
+        })),
+      })
+      .subscribe({
+        next: (op) => {
+          this.numeroGuardado.set(op.numero);
+          this.guardado.set(true);
+          this.enviando.set(false);
+          irAId('mensaje-guardado');
+        },
+        error: (e: HttpErrorResponse) => {
+          this.enviando.set(false);
+          this.error.set(mensajeError(e));
+        },
+      });
   }
 
   nuevoAjuste() {

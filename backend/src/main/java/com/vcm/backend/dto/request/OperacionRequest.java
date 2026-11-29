@@ -26,7 +26,7 @@ public record OperacionRequest(
         String serie,
 
         @Size(max = 30, message = "El número de documento admite hasta 30 caracteres")
-        @Pattern(regexp = "^[A-Za-z0-9-]*$", message = "El número de documento solo admite letras, números y guion")
+        @Pattern(regexp = "^[A-Za-z0-9/-]*$", message = "El número de documento solo admite letras, números, guion y barra")
         String numeroDocumento,
 
         Long almacenId,   // almacén de la operación (transferencias y ajustes); en ingresos y salidas es el valor por defecto de cada ítem

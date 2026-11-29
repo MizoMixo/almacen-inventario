@@ -1,68 +1,180 @@
-import { Injectable } from '@angular/core';
-import { Material, StockPorAlmacen } from '@shared/models/inventario';
+import { HttpClient } from '@angular/common/http';
+import { inject, Injectable } from '@angular/core';
+import { forkJoin, map, Observable } from 'rxjs';
+import { API_URL } from '@core/config/api';
+import { Material, StockCritico, StockPorAlmacen, TipoOperacion } from '@shared/models/inventario';
 
-// Datos de ejemplo. Con el backend, esta clase los pedirá a la API en lugar de tenerlos escritos aquí.
+interface ItemApi {
+  id: number;
+  nombre: string;
+}
+interface PersonalApi {
+  id: number;
+  nombreCompleto: string;
+}
+interface MotivoApi {
+  id: number;
+  nombre: string;
+  tipoOperacion: TipoOperacion;
+}
+interface MaterialApi {
+  id: number;
+  codigo: string;
+  nombre: string;
+  unidad: string;
+  activo: boolean;
+}
+interface StockApi {
+  codigo: string;
+  material: string;
+  unidadMedida: string;
+  stockMinimo: number;
+  stockTotal: number;
+  estado: 'AGOTADO' | 'BAJO' | 'NORMAL';
+  almacenes: { almacenId: number; almacen: string; stock: number }[];
+}
+
+// Un solo catálogo de tipos de documento en la base; cada pantalla muestra solo los que le corresponden
+const DOC_INGRESO = [
+  'Factura',
+  'Boleta',
+  'Guía de remisión',
+  'Orden de compra',
+  'Acta de donación',
+];
+const DOC_SALIDA = ['Requerimiento', 'Guía de remisión', 'Acta de entrega', 'Vale de salida'];
+const DOC_TRANSFERENCIA = ['Guía de remisión', 'Guía interna', 'Acta de entrega'];
+
+// Los datos vienen de la API (se cargan una vez antes de mostrar el layout).
+// Las pantallas usan las mismas propiedades de siempre; los formularios convierten nombres a ids con idXxx().
 @Injectable({ providedIn: 'root' })
 export class Catalogos {
-  almacenes = ['Almacén Central', 'Almacén Campo', 'Almacén Vichama'];
+  private http = inject(HttpClient);
 
-  materiales: Material[] = [
-    { codigo: 'MAT-001', nombre: 'Cemento Portland Tipo I', unidad: 'bls' },
-    { codigo: 'MAT-002', nombre: 'Brocha de cerda 2"', unidad: 'und' },
-    { codigo: 'MAT-003', nombre: 'Bolsa polietileno 10x15', unidad: 'und' },
-    { codigo: 'MAT-004', nombre: 'Tubo PVC SAP 1/2"', unidad: 'und' },
-    { codigo: 'MAT-005', nombre: 'Pintura látex blanco 4L', unidad: 'gal' },
-    { codigo: 'MAT-006', nombre: 'Guantes de seguridad nitrilo', unidad: 'par' },
-  ];
+  almacenes: string[] = [];
+  areas: string[] = [];
+  receptores: string[] = [];
+  materiales: Material[] = [];
 
-  stock: StockPorAlmacen = {
-    'Almacén Central': { 'MAT-001': 45, 'MAT-002': 2, 'MAT-003': 15, 'MAT-004': 3, 'MAT-005': 8 },
-    'Almacén Campo': { 'MAT-001': 10, 'MAT-002': 2, 'MAT-005': 5 },
-    'Almacén Vichama': { 'MAT-003': 25, 'MAT-004': 6 },
-  };
+  stock: StockPorAlmacen = {};
+  stockMinimo: Record<string, number> = {};
+  stockCritico: StockCritico[] = [];
 
-  stockMinimo: Record<string, number> = {
-    'MAT-001': 10,
-    'MAT-002': 5,
-    'MAT-003': 50,
-    'MAT-004': 10,
-    'MAT-005': 4,
-    'MAT-006': 20,
-  };
+  motivosIngreso: string[] = [];
+  motivosSalida: string[] = [];
+  motivosTransferencia: string[] = [];
+  tiposAjuste: string[] = [];
+  tipoAjusteGeneral = 'Inventario general trimestral';
+
+  tiposDocumentoIngreso: string[] = [];
+  tiposDocumentoSalida: string[] = [];
+  tiposDocumentoTransferencia: string[] = [];
+
+  private idsAlmacen = new Map<string, number>();
+  private idsArea = new Map<string, number>();
+  private idsReceptor = new Map<string, number>();
+  private idsTipoDocumento = new Map<string, number>();
+  private idsMotivo = new Map<string, number>(); // clave "TIPO:nombre": "Donación" existe en ingreso y en salida
 
   stockEn(almacen: string, codigo: string): number {
     return this.stock[almacen]?.[codigo] ?? 0;
   }
 
-  // Ingresos
-  motivosIngreso = ['Compra', 'Donación', 'Devolución'];
-  tiposDocumentoIngreso = [
-    'Factura',
-    'Boleta',
-    'Guía de remisión',
-    'Orden de compra',
-    'Acta de donación',
-  ];
+  idAlmacen(nombre: string): number | null {
+    return this.idsAlmacen.get(nombre) ?? null;
+  }
+  idArea(nombre: string): number | null {
+    return this.idsArea.get(nombre) ?? null;
+  }
+  idReceptor(nombre: string): number | null {
+    return this.idsReceptor.get(nombre) ?? null;
+  }
+  idTipoDocumento(nombre: string): number | null {
+    return this.idsTipoDocumento.get(nombre) ?? null;
+  }
+  idMotivo(tipo: TipoOperacion, nombre: string): number | null {
+    return this.idsMotivo.get(`${tipo}:${nombre}`) ?? null;
+  }
 
-  // Salidas
-  motivosSalida = ['Consumo', 'Entrega a personal o área', 'Baja o merma', 'Donación'];
-  tiposDocumentoSalida = ['Requerimiento', 'Guía de remisión', 'Acta de entrega', 'Vale de salida'];
-  areas = ['Conservación', 'Mantenimiento', 'Administración'];
-  receptores = ['Luis Rojas', 'María Quispe', 'Carlos Vega'];
+  cargar(): Observable<void> {
+    return forkJoin({
+      almacenes: this.http.get<ItemApi[]>(`${API_URL}/catalogos/almacenes`),
+      areas: this.http.get<ItemApi[]>(`${API_URL}/catalogos/areas`),
+      tiposDoc: this.http.get<ItemApi[]>(`${API_URL}/catalogos/tipos-documento`),
+      personal: this.http.get<PersonalApi[]>(`${API_URL}/catalogos/personal`),
+      motivos: this.http.get<MotivoApi[]>(`${API_URL}/catalogos/motivos`),
+      materiales: this.http.get<MaterialApi[]>(`${API_URL}/materiales`),
+      stock: this.http.get<StockApi[]>(`${API_URL}/stock`),
+    }).pipe(
+      map((d) => {
+        this.almacenes = d.almacenes.map((a) => a.nombre);
+        this.idsAlmacen = new Map(d.almacenes.map((a) => [a.nombre, a.id]));
 
-  // Transferencias
-  motivosTransferencia = [
-    'Abastecimiento de obra / sede',
-    'Reubicación',
-    'Devolución a almacén central',
-  ];
-  tiposDocumentoTransferencia = ['Guía de remisión', 'Guía interna', 'Acta de entrega'];
+        this.areas = d.areas.map((a) => a.nombre);
+        this.idsArea = new Map(d.areas.map((a) => [a.nombre, a.id]));
 
-  // Ajustes de inventario
-  tipoAjusteGeneral = 'Inventario general trimestral';
-  tiposAjuste = [
-    'Regularización por diferencia física',
-    'Carga de stock inicial',
-    this.tipoAjusteGeneral,
-  ];
+        this.receptores = d.personal.map((p) => p.nombreCompleto);
+        this.idsReceptor = new Map(d.personal.map((p) => [p.nombreCompleto, p.id]));
+
+        const todosDoc = d.tiposDoc.map((t) => t.nombre);
+        this.idsTipoDocumento = new Map(d.tiposDoc.map((t) => [t.nombre, t.id]));
+        this.tiposDocumentoIngreso = this.subconjunto(todosDoc, DOC_INGRESO);
+        this.tiposDocumentoSalida = this.subconjunto(todosDoc, DOC_SALIDA);
+        this.tiposDocumentoTransferencia = this.subconjunto(todosDoc, DOC_TRANSFERENCIA);
+
+        this.idsMotivo = new Map(d.motivos.map((m) => [`${m.tipoOperacion}:${m.nombre}`, m.id]));
+        const motivos = (tipo: TipoOperacion) =>
+          d.motivos.filter((m) => m.tipoOperacion === tipo).map((m) => m.nombre);
+        this.motivosIngreso = motivos('INGRESO');
+        this.motivosSalida = motivos('SALIDA');
+        this.motivosTransferencia = motivos('TRANSFERENCIA');
+        this.tiposAjuste = motivos('AJUSTE');
+
+        this.materiales = d.materiales
+          .filter((m) => m.activo)
+          .map((m) => ({ id: m.id, codigo: m.codigo, nombre: m.nombre, unidad: m.unidad }));
+
+        this.aplicarStock(d.stock);
+      }),
+    );
+  }
+
+  // Se llama después de registrar una operación para que el stock mostrado esté al día
+  recargarStock(): Observable<void> {
+    return this.http
+      .get<StockApi[]>(`${API_URL}/stock`)
+      .pipe(map((filas) => this.aplicarStock(filas)));
+  }
+
+  private aplicarStock(filas: StockApi[]) {
+    const stock: StockPorAlmacen = {};
+    const minimo: Record<string, number> = {};
+    const critico: StockCritico[] = [];
+
+    for (const f of filas) {
+      minimo[f.codigo] = f.stockMinimo;
+      for (const a of f.almacenes) {
+        (stock[a.almacen] ??= {})[f.codigo] = a.stock;
+      }
+      // El mínimo es único por material, así que el estado se calcula con el stock total
+      if (f.estado !== 'NORMAL') {
+        critico.push({
+          nombre: f.material,
+          almacen: 'Todos los almacenes',
+          actual: f.stockTotal,
+          minimo: f.stockMinimo,
+          unidad: f.unidadMedida,
+        });
+      }
+    }
+    this.stock = stock;
+    this.stockMinimo = minimo;
+    this.stockCritico = critico;
+  }
+
+  // Si ningún nombre coincide con la base, muestra todos en lugar de dejar la lista vacía
+  private subconjunto(todos: string[], permitidos: string[]): string[] {
+    const lista = permitidos.filter((n) => todos.includes(n));
+    return lista.length > 0 ? lista : todos;
+  }
 }

@@ -10,6 +10,7 @@ import { Operacion } from '@shared/models/inventario';
 import { Operaciones } from '@shared/services/operaciones';
 import { DetalleOperacion } from '@shared/components/detalle-operacion/detalle-operacion';
 import { COLOR_BARRA, cantidadMateriales, resumenAlmacen, titulo } from '@shared/utils/operaciones';
+import { Catalogos } from '@shared/services/catalogos';
 
 @Component({
   selector: 'app-inicio',
@@ -26,6 +27,7 @@ import { COLOR_BARRA, cantidadMateriales, resumenAlmacen, titulo } from '@shared
 })
 export class Inicio {
   private operaciones = inject(Operaciones);
+  private catalogos = inject(Catalogos);
 
   // Últimas operaciones y detalle de la seleccionada
   ultimos = this.operaciones.ultimas(5);
@@ -50,23 +52,8 @@ export class Inicio {
   // Resalta la sección de stock crítico por un instante
   resaltado = signal(false);
 
-  stockCritico = [
-    {
-      nombre: 'Cemento Portland Tipo I',
-      almacen: 'Almacén Central',
-      actual: 4,
-      minimo: 10,
-      unidad: 'bls',
-    },
-    { nombre: 'Brocha de cerda 2"', almacen: 'Almacén Campo', actual: 2, minimo: 5, unidad: 'und' },
-    {
-      nombre: 'Bolsa polietileno 10x15',
-      almacen: 'Almacén Central',
-      actual: 15,
-      minimo: 50,
-      unidad: 'und',
-    },
-  ];
+  // Materiales agotados o por debajo del mínimo (viene de la API)
+  stockCritico = this.catalogos.stockCritico;
 
   irAStockCritico(seccion: HTMLElement) {
     seccion.scrollIntoView({ behavior: 'smooth', block: 'center' });

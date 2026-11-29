@@ -1,7 +1,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { LucidePlus, LucideTrash } from '@lucide/angular';
-import { Sesion } from '@core/auth/sesion';
+
 import { Material } from '@shared/models/inventario';
 import { Catalogos } from '@shared/services/catalogos';
 import { BuscadorMateriales } from '@shared/components/buscador-materiales/buscador-materiales';
@@ -19,6 +19,9 @@ import {
   limpiarNumero,
   limpiarSerie,
 } from '@shared/utils/validaciones';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Operaciones } from '@shared/services/operaciones';
+import { mensajeError } from '@shared/utils/errores';
 
 interface Linea {
   material: Material;
@@ -40,7 +43,7 @@ interface Linea {
   styleUrl: './nuevo-ingreso.css',
 })
 export class NuevoIngreso {
-  private sesion = inject(Sesion);
+  private operaciones = inject(Operaciones);
   private catalogos = inject(Catalogos);
 
   // Catálogos (vienen del servicio)
@@ -65,7 +68,7 @@ export class NuevoIngreso {
   error = signal('');
   guardado = signal(false);
   numeroGuardado = signal(0);
-  private contador = 136; // número provisional; el real lo asignará el backend
+  enviando = signal(false);
 
   clase = claseCampo;
   claseLinea = claseCampoTabla;
@@ -142,7 +145,7 @@ export class NuevoIngreso {
 
   // ---------- Guardar ----------
   guardar() {
-    if (this.guardado()) return;
+    if (this.guardado() || this.enviando()) return;
     this.intentado.set(true);
 
     if (!this.formularioValido()) {
@@ -151,22 +154,35 @@ export class NuevoIngreso {
       return;
     }
     this.error.set('');
+    this.enviando.set(true);
 
-    // Por ahora solo se muestra en la consola (F12). Con el backend, aquí se enviará.
-    console.log('Ingreso listo para guardar:', {
-      fecha: this.fecha,
-      motivo: this.motivo,
-      tipoDocumento: this.tipoDocumento,
-      serie: this.serie,
-      numeroDocumento: this.numeroDocumento,
-      observaciones: this.observaciones,
-      usuario: this.sesion.nombre,
-      lineas: this.lineas(),
-    });
-
-    this.numeroGuardado.set(this.contador++);
-    this.guardado.set(true);
-    irAId('mensaje-guardado');
+    this.operaciones
+      .registrar({
+        tipo: 'INGRESO',
+        fecha: this.fecha,
+        motivoId: this.catalogos.idMotivo('INGRESO', this.motivo),
+        tipoDocumentoId: this.catalogos.idTipoDocumento(this.tipoDocumento),
+        serie: this.serie.trim() || null,
+        numeroDocumento: this.numeroDocumento.trim(),
+        observaciones: this.observaciones.trim() || null,
+        items: this.lineas().map((l) => ({
+          materialId: l.material.id,
+          almacenId: this.catalogos.idAlmacen(l.almacen),
+          cantidad: l.cantidad ?? 0,
+        })),
+      })
+      .subscribe({
+        next: (op) => {
+          this.numeroGuardado.set(op.numero);
+          this.guardado.set(true);
+          this.enviando.set(false);
+          irAId('mensaje-guardado');
+        },
+        error: (e: HttpErrorResponse) => {
+          this.enviando.set(false);
+          this.error.set(mensajeError(e));
+        },
+      });
   }
 
   nuevoIngreso() {
