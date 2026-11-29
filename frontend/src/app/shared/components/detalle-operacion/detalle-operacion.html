@@ -123,21 +123,66 @@
       </div>
     </div>
 
+    @if (error()) {
+      <p class="px-6 py-2.5 text-sm text-rose-700 bg-rose-50 border-t border-rose-200">
+        {{ error() }}
+      </p>
+    }
+
+    @if (confirmando()) {
+      <div
+        class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-6 py-3.5 bg-rose-50 border-t border-rose-200"
+      >
+        <p class="text-sm text-rose-800">
+          ¿Anular {{ titulo(o) }}? Dejará de contar en el stock y no se puede deshacer.
+        </p>
+        <div class="flex gap-2 self-end">
+          <button
+            type="button"
+            (click)="confirmando.set(false)"
+            [disabled]="anulando()"
+            class="bg-white border border-slate-300 hover:bg-slate-100 text-sm font-semibold rounded-lg px-4 py-2"
+          >
+            Cancelar
+          </button>
+          <button
+            type="button"
+            (click)="anular()"
+            [disabled]="anulando()"
+            class="bg-rose-600 hover:bg-rose-700 disabled:opacity-60 text-white text-sm font-semibold rounded-lg px-4 py-2"
+          >
+            {{ anulando() ? 'Anulando...' : 'Sí, anular' }}
+          </button>
+        </div>
+      </div>
+    }
+
     <div
-      class="flex items-center justify-between px-6 py-3.5 bg-slate-50 border-t border-slate-100 rounded-b-2xl"
+      class="flex items-center justify-between gap-3 px-6 py-3.5 bg-slate-50 border-t border-slate-100 rounded-b-2xl"
     >
       <span class="text-xs text-slate-500">
         {{ materiales(o) }} {{ materiales(o) === 1 ? 'material' : 'materiales' }} ·
         {{ o.movimientos.length }}
         {{ o.movimientos.length === 1 ? 'movimiento' : 'movimientos' }}
       </span>
-      <button
-        type="button"
-        (click)="cerrar.emit()"
-        class="bg-[#446c96] hover:bg-[#3a5f86] text-white text-sm font-semibold rounded-lg px-5 py-2"
-      >
-        Cerrar
-      </button>
+      <div class="flex items-center gap-2">
+        @if (sesion.esAdministrador() && o.estado === 'ACTIVA' && !confirmando()) {
+          <button
+            type="button"
+            (click)="confirmando.set(true); error.set('')"
+            class="text-sm font-semibold text-rose-600 hover:bg-rose-50 border border-rose-200 rounded-lg px-4 py-2"
+          >
+            Anular operación
+          </button>
+        }
+        <button
+          type="button"
+          (click)="cerrar.emit()"
+          class="bg-[#446c96] hover:bg-[#3a5f86] text-white text-sm font-semibold rounded-lg px-5 py-2"
+        >
+          Cerrar
+        </button>
+      </div>
     </div>
   </div>
 </div>

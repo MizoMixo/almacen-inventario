@@ -84,6 +84,14 @@ export class Operaciones {
     );
   }
 
+  // Anula una operación (solo administrador). El backend rechaza la anulación si el stock quedaría negativo
+  anular(id: number): Observable<void> {
+    return this.http.patch<OperacionApi>(`${API_URL}/operaciones/${id}/anular`, {}).pipe(
+      switchMap(() => forkJoin([this.cargar(), this.catalogos.recargarStock()])),
+      map(() => undefined),
+    );
+  }
+
   todas(): Operacion[] {
     return [...this.datos].sort((a, b) => b.fecha.localeCompare(a.fecha) || b.id - a.id);
   }
