@@ -61,7 +61,7 @@ export interface PeticionOperacion {
 // Material con stock bajo el mínimo o agotado (sección de Inicio)
 export interface StockCritico {
   nombre: string;
-  almacen: string;
+  estado: 'AGOTADO' | 'BAJO';
   actual: number;
   minimo: number;
   unidad: string;

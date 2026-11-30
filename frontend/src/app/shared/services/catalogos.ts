@@ -59,6 +59,7 @@ export class Catalogos {
   stock: StockPorAlmacen = {};
   stockMinimo: Record<string, number> = {};
   stockCritico: StockCritico[] = [];
+  resumenStock = { total: 0, normal: 0, bajo: 0, agotado: 0 };
 
   motivosIngreso: string[] = [];
   motivosSalida: string[] = [];
@@ -160,16 +161,30 @@ export class Catalogos {
       if (f.estado !== 'NORMAL') {
         critico.push({
           nombre: f.material,
-          almacen: 'Todos los almacenes',
+          estado: f.estado,
           actual: f.stockTotal,
           minimo: f.stockMinimo,
           unidad: f.unidadMedida,
         });
       }
     }
+
+    // Más urgentes primero: agotados (mayor mínimo antes), luego bajos (más lejos de su mínimo antes)
+    critico.sort((a, b) => {
+      if (a.estado !== b.estado) return a.estado === 'AGOTADO' ? -1 : 1;
+      if (a.estado === 'AGOTADO') return b.minimo - a.minimo;
+      return a.actual / a.minimo - b.actual / b.minimo;
+    });
+
     this.stock = stock;
     this.stockMinimo = minimo;
     this.stockCritico = critico;
+    this.resumenStock = {
+      total: filas.length,
+      normal: filas.filter((f) => f.estado === 'NORMAL').length,
+      bajo: filas.filter((f) => f.estado === 'BAJO').length,
+      agotado: filas.filter((f) => f.estado === 'AGOTADO').length,
+    };
   }
 
   // Si ningún nombre coincide con la base, muestra todos en lugar de dejar la lista vacía

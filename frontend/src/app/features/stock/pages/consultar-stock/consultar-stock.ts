@@ -8,8 +8,10 @@ import {
   LucideCircleX,
   LucideSearch,
 } from '@lucide/angular';
+import { ActivatedRoute } from '@angular/router';
 
 type Estado = 'normal' | 'bajo' | 'agotado';
+type FiltroEstado = '' | Estado | 'critico'; // "critico" = stock bajo + agotado
 
 interface Material {
   codigo: string;
@@ -48,7 +50,16 @@ export class ConsultarStock {
   // Filtros
   busqueda = signal('');
   almacen = signal('');
-  estado = signal<'' | Estado>('');
+  private route = inject(ActivatedRoute);
+  estado = signal<FiltroEstado>(this.estadoDeLaUrl());
+
+  // Permite llegar con el filtro ya puesto: /stock?estado=critico
+  private estadoDeLaUrl(): FiltroEstado {
+    const valor = this.route.snapshot.queryParamMap.get('estado');
+    return valor === 'normal' || valor === 'bajo' || valor === 'agotado' || valor === 'critico'
+      ? valor
+      : '';
+  }
 
   // Textos y colores por estado
   etiquetas: Record<Estado, string> = { normal: 'Normal', bajo: 'Stock bajo', agotado: 'Agotado' };
@@ -109,7 +120,9 @@ export class ConsultarStock {
   // Filas de la tabla (aplica también el filtro de estado)
   filas = computed(() => {
     const e = this.estado();
-    return e ? this.base().filter((f) => f.estado === e) : this.base();
+    if (!e) return this.base();
+    if (e === 'critico') return this.base().filter((f) => f.estado !== 'normal');
+    return this.base().filter((f) => f.estado === e);
   });
 
   titulo = computed(() =>
