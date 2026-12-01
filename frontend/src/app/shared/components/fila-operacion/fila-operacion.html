@@ -1,27 +1,56 @@
 @let o = operacion();
 
-<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-3">
-  <div class="flex items-center gap-4">
-    <span [class]="'w-1.5 h-8 rounded shrink-0 ' + barra[o.tipo]"></span>
-    <p class="text-sm flex flex-wrap items-center gap-x-2 gap-y-1">
-      <span class="font-semibold">{{ titulo(o) }}</span>
-      <span>· {{ o.fecha }} · {{ almacen(o) }}</span>
-      @if (o.tipo === 'AJUSTE') {
-        <span
-          class="text-xs text-purple-700 bg-purple-50 border border-purple-200 rounded px-2 py-0.5"
-          >{{ o.motivo }}</span
-        >
-      }
-      <span class="text-xs text-slate-500"
-        >({{ items(o) }}{{ o.documento ? ' · ' + o.documento : '' }})</span
-      >
-    </p>
+<div
+  class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-3 py-4 rounded-xl transition hover:bg-slate-50"
+>
+  <div class="flex items-center gap-4 min-w-0">
+    <span [class]="'w-1.5 h-11 rounded-full shrink-0 ' + barra[o.tipo]"></span>
+
+    <div class="min-w-0">
+      <!-- Línea 1: título y documento -->
+      <p class="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+        <span class="font-semibold text-slate-800">{{ titulo(o) }}</span>
+
+        @if (o.tipo === 'AJUSTE') {
+          <span
+            class="text-xs text-purple-700 bg-purple-50 border border-purple-200 rounded-md px-2 py-0.5"
+            >{{ o.motivo }}</span
+          >
+        }
+
+        @if (o.documento) {
+          <span
+            [class]="
+              'inline-flex items-center gap-1.5 border rounded-md px-2 py-0.5 text-[11px] font-mono ' +
+              documento[o.tipo]
+            "
+          >
+            <svg lucideFileText [size]="12"></svg>
+            {{ o.documento }}
+          </span>
+        }
+      </p>
+
+      <!-- Línea 2: fecha, almacén e ítems -->
+      <p class="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">
+        <span class="inline-flex items-center gap-1.5">
+          <svg lucideCalendarDays [size]="13"></svg>
+          {{ o.fecha }}
+        </span>
+        <span>•</span>
+        <span class="bg-slate-100 text-slate-600 px-2 py-0.5 rounded font-medium">{{
+          almacen(o)
+        }}</span>
+        <span>•</span>
+        <span>{{ items(o) }}</span>
+      </p>
+    </div>
   </div>
 
   <button
     type="button"
     (click)="detalle.emit(o)"
-    class="self-end sm:self-center bg-slate-200 hover:bg-slate-300 text-xs font-semibold rounded-lg px-4 py-2"
+    class="self-end sm:self-center shrink-0 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold rounded-lg px-4 py-2"
   >
     Ver detalle
   </button>

@@ -6,6 +6,7 @@ import { Catalogos } from '@shared/services/catalogos';
 import { Operaciones } from '@shared/services/operaciones';
 import { DetalleOperacion } from '@shared/components/detalle-operacion/detalle-operacion';
 import { COLOR_BARRA, resumenAlmacen, textoItems, titulo } from '@shared/utils/operaciones';
+import { ActivatedRoute } from '@angular/router';
 
 @Component({
   selector: 'app-historial',
@@ -14,6 +15,7 @@ import { COLOR_BARRA, resumenAlmacen, textoItems, titulo } from '@shared/utils/o
   styleUrl: './historial.css',
 })
 export class Historial {
+  private route = inject(ActivatedRoute);
   private todas = inject(Operaciones).todas();
   almacenes = inject(Catalogos).almacenes;
 
@@ -26,7 +28,18 @@ export class Historial {
 
   // Filtros
   busqueda = signal('');
-  tipo = signal<'' | TipoOperacion>('');
+  tipo = signal<'' | TipoOperacion>(this.tipoDeLaUrl());
+
+  // Permite llegar con el tipo ya filtrado: /historial?tipo=INGRESO
+  private tipoDeLaUrl(): '' | TipoOperacion {
+    const valor = this.route.snapshot.queryParamMap.get('tipo');
+    return valor === 'INGRESO' ||
+      valor === 'SALIDA' ||
+      valor === 'TRANSFERENCIA' ||
+      valor === 'AJUSTE'
+      ? valor
+      : '';
+  }
   almacen = signal('');
   desde = signal('');
   hasta = signal('');

@@ -21,6 +21,14 @@ export const COLOR_ETIQUETA: Record<TipoOperacion, string> = {
   AJUSTE: 'bg-purple-100 text-purple-700',
 };
 
+// Etiqueta del documento en cada fila (fondo suave, borde y texto del color del tipo)
+export const COLOR_DOCUMENTO: Record<TipoOperacion, string> = {
+  INGRESO: 'bg-green-50 text-green-700 border-green-200',
+  SALIDA: 'bg-red-50 text-red-700 border-red-200',
+  TRANSFERENCIA: 'bg-yellow-50 text-yellow-800 border-yellow-200',
+  AJUSTE: 'bg-purple-50 text-purple-700 border-purple-200',
+};
+
 export function titulo(op: Operacion): string {
   return `${NOMBRE_TIPO[op.tipo]} N.º ${op.numero}`;
 }

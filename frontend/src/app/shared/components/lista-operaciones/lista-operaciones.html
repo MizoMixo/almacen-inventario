@@ -1,0 +1,38 @@
+<section class="bg-white rounded-2xl shadow-md p-6">
+  <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-2 mb-4">
+    <div>
+      <h2 class="text-xl font-bold text-[#16304f]">{{ titulo() }}</h2>
+      <p class="text-xs text-slate-500">{{ subtitulo() }}</p>
+    </div>
+    <a
+      routerLink="/historial"
+      [queryParams]="{ tipo: tipo() }"
+      class="text-sm font-semibold text-[#446c96] hover:underline"
+    >
+      {{ enlace() }} →
+    </a>
+  </div>
+
+  @for (o of operaciones(); track o.id) {
+    <app-fila-operacion [operacion]="o" (detalle)="detalle.emit($event)" />
+  } @empty {
+    <p class="text-sm text-slate-500">{{ vacio() }}</p>
+  }
+
+  @if (total() > 0) {
+    <div
+      class="mt-2 pt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-slate-500"
+    >
+      <span>Mostrando {{ operaciones().length }} de {{ total() }} {{ plural() }} recientes</span>
+      <span>
+        ¿Buscas {{ plural() }} de meses anteriores?
+        <a
+          routerLink="/historial"
+          [queryParams]="{ tipo: tipo() }"
+          class="font-semibold text-slate-700 hover:underline"
+          >Ir al historial completo →</a
+        >
+      </span>
+    </div>
+  }
+</section>

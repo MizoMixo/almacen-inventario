@@ -3,7 +3,7 @@ import { RouterLink } from '@angular/router';
 import { LucideBoxes, LucideClipboardList, LucidePlus } from '@lucide/angular';
 import { Operacion } from '@shared/models/inventario';
 import { Operaciones } from '@shared/services/operaciones';
-import { FilaOperacion } from '@shared/components/fila-operacion/fila-operacion';
+import { ListaOperaciones } from '@shared/components/lista-operaciones/lista-operaciones';
 import { DetalleOperacion } from '@shared/components/detalle-operacion/detalle-operacion';
 
 @Component({
@@ -13,13 +13,15 @@ import { DetalleOperacion } from '@shared/components/detalle-operacion/detalle-o
     LucideBoxes,
     LucideClipboardList,
     LucidePlus,
-    FilaOperacion,
+    ListaOperaciones,
     DetalleOperacion,
   ],
   templateUrl: './ajuste-inventario.html',
   styleUrl: './ajuste-inventario.css',
 })
 export class AjusteInventario {
-  ajustes = inject(Operaciones).porTipo('AJUSTE').slice(0, 10);
+  private todos = inject(Operaciones).porTipo('AJUSTE');
+  ajustes = this.todos.slice(0, 10);
+  total = this.todos.length;
   seleccionada = signal<Operacion | null>(null);
 }

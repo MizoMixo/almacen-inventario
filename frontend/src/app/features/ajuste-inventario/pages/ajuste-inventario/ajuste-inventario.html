@@ -1,45 +1,48 @@
-<h1 class="text-2xl font-bold text-[#16304f]">Ajuste de inventario</h1>
-<p class="text-sm text-slate-600">
-  Regulariza diferencias entre el stock físico y el sistema o ejecuta el conteo general trimestral.
-</p>
-
-<div class="flex flex-wrap gap-3 mt-4 mb-4">
-  <a
-    routerLink="/ajuste-inventario/nuevo"
-    class="flex items-center gap-2 bg-[#446c96] hover:bg-[#3a5f86] text-white text-xs font-semibold rounded-lg px-5 py-2.5 shadow"
-  >
-    <svg lucidePlus [size]="16"></svg>
-    Nuevo ajuste puntual
-  </a>
-  <a
-    routerLink="/ajuste-inventario/nuevo"
-    [queryParams]="{ tipo: 'general' }"
-    class="flex items-center gap-2 bg-purple-600 hover:bg-purple-700 text-white text-xs font-semibold rounded-lg px-5 py-2.5 shadow"
-  >
-    <svg lucideClipboardList [size]="16"></svg>
-    Conteo general trimestral
-  </a>
-  <a
-    routerLink="/stock"
-    class="flex items-center gap-2 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-lg px-5 py-2.5 shadow"
-  >
-    <svg lucideBoxes [size]="16"></svg>
-    Ver saldos actuales
-  </a>
+<div class="flex flex-col lg:flex-row lg:items-start justify-between gap-4 mb-6">
+  <div>
+    <h1 class="text-2xl font-bold text-[#16304f]">Ajuste de inventario</h1>
+    <p class="text-sm text-slate-600">
+      Regulariza diferencias entre el stock físico y el sistema o ejecuta el conteo general
+      trimestral.
+    </p>
+  </div>
+  <div class="flex flex-wrap gap-2 lg:justify-end">
+    <a
+      routerLink="/ajuste-inventario/nuevo"
+      class="inline-flex items-center gap-2 bg-[#446c96] hover:bg-[#3a5f86] text-white text-sm font-semibold rounded-xl px-5 py-3 shadow"
+    >
+      <svg lucidePlus [size]="18"></svg>
+      Nuevo ajuste puntual
+    </a>
+    <a
+      routerLink="/ajuste-inventario/nuevo"
+      [queryParams]="{ tipo: 'general' }"
+      class="inline-flex items-center gap-2 bg-purple-600 hover:bg-purple-700 text-white text-sm font-semibold rounded-xl px-5 py-3 shadow"
+    >
+      <svg lucideClipboardList [size]="18"></svg>
+      Conteo general trimestral
+    </a>
+    <a
+      routerLink="/stock"
+      class="inline-flex items-center gap-2 bg-white hover:bg-slate-50 text-slate-700 text-sm font-semibold rounded-xl px-5 py-3 shadow"
+    >
+      <svg lucideBoxes [size]="18"></svg>
+      Ver saldos actuales
+    </a>
+  </div>
 </div>
 
-<section class="bg-white rounded-2xl shadow-md p-6">
-  <div class="flex items-center justify-between mb-4">
-    <h2 class="text-xl font-bold">Últimos ajustes registrados</h2>
-    <span class="text-xs text-slate-500">Auditado por Jefatura de Administración</span>
-  </div>
-
-  @for (o of ajustes; track o.id) {
-    <app-fila-operacion [operacion]="o" (detalle)="seleccionada.set($event)" />
-  } @empty {
-    <p class="text-sm text-slate-500">Todavía no hay ajustes registrados.</p>
-  }
-</section>
+<app-lista-operaciones
+  titulo="Últimos ajustes registrados"
+  subtitulo="Mostrando los ajustes más recientes registrados"
+  [tipo]="'AJUSTE'"
+  plural="ajustes"
+  enlace="Ver todos los ajustes"
+  vacio="Todavía no hay ajustes registrados."
+  [operaciones]="ajustes"
+  [total]="total"
+  (detalle)="seleccionada.set($event)"
+/>
 
 @if (seleccionada(); as op) {
   <app-detalle-operacion [operacion]="op" (cerrar)="seleccionada.set(null)" />
