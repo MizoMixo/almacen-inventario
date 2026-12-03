@@ -28,6 +28,9 @@ public class Material {
     @Column(name = "stock_minimo", nullable = false, precision = 14, scale = 4)
     private BigDecimal stockMinimo = BigDecimal.ZERO;
 
+    @Column(name = "permite_decimales", nullable = false)
+    private boolean permiteDecimales = false;
+
     @Column(nullable = false)
     private boolean activo = true;
 }

@@ -1,27 +1,50 @@
-<div class="flex items-start justify-between gap-4 mb-4">
-  <div id="titulo-formulario">
-    <div class="flex flex-wrap items-center gap-3">
-      <h1 class="text-2xl font-bold text-[#16304f]">{{ titulo() }}</h1>
-      <ng-content />
-    </div>
-    <p class="text-sm text-slate-600">{{ subtitulo() }}</p>
-
-    @if (guardado()) {
-      <div
-        id="mensaje-guardado"
-        class="mt-3 rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-800 text-sm font-medium px-3 py-2"
+<div class="flex flex-col sm:flex-row sm:items-start justify-between gap-4 mb-5">
+  <div class="flex items-start gap-3 min-w-0">
+    @if (rutaVolver()) {
+      <a
+        [routerLink]="rutaVolver()"
+        title="Volver"
+        aria-label="Volver"
+        class="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white border border-slate-200 text-slate-600 shadow-sm hover:bg-slate-50 hover:text-[#16304f]"
       >
-        {{ mensajeGuardado() }}
-      </div>
+        <svg lucideArrowLeft [size]="16"></svg>
+      </a>
     }
+
+    <div id="titulo-formulario">
+      <div class="flex flex-wrap items-center gap-3">
+        <h1 class="text-2xl font-bold text-[#16304f]">{{ titulo() }}</h1>
+        <ng-content />
+      </div>
+      <p class="text-sm text-slate-600">{{ subtitulo() }}</p>
+
+      @if (guardado()) {
+        <div
+          id="mensaje-guardado"
+          class="mt-3 rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-800 text-sm font-medium px-3 py-2"
+        >
+          {{ mensajeGuardado() }}
+        </div>
+      }
+    </div>
   </div>
 
-  <span
-    [class]="
-      'text-xs font-semibold rounded-full px-3 py-1 shrink-0 ' +
-      (guardado() ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800')
-    "
-  >
-    {{ guardado() ? etiquetaGuardado() : 'Borrador' }}
-  </span>
+  <div class="flex flex-wrap items-center gap-2 shrink-0">
+    @if (correlativo()) {
+      <span
+        class="rounded-xl bg-white border border-slate-200 px-3 py-1.5 text-xs text-slate-600 shadow-sm"
+      >
+        Correlativo estimado:
+        <strong class="font-semibold text-slate-800">{{ correlativo() }}</strong>
+      </span>
+    }
+    <span
+      [class]="
+        'text-xs font-semibold rounded-full px-3 py-1 ' +
+        (guardado() ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800')
+      "
+    >
+      {{ guardado() ? etiquetaGuardado() : 'Borrador' }}
+    </span>
+  </div>
 </div>

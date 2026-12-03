@@ -115,6 +115,7 @@ public class OperacionServiceImpl implements OperacionService {
             if (!material.isActivo()) {
                 throw new ReglaNegocioException("El material " + material.getCodigo() + " está desactivado");
             }
+            validarCantidad(material, item.cantidad());
             materiales.put(material.getId(), material);
         }
 
@@ -149,6 +150,14 @@ public class OperacionServiceImpl implements OperacionService {
         return OperacionResponse.de(operacionRepo.findById(id)
                 .orElseThrow(() -> new RecursoNoEncontradoException("Operación no encontrada: " + id)));
     }
+
+    @Override
+    @Transactional(readOnly = true)
+    public int siguienteNumero(TipoOperacion tipo) {
+        // Solo una estimación: el número real se asigna (con bloqueo) al registrar
+        return secuenciaRepo.findById(tipo).map(s -> s.getUltimoNumero() + 1).orElse(1);
+    }
+
     @Override
     @Transactional(readOnly = true)
     public List<OperacionResponse> listar(TipoOperacion tipo, Long almacenId, LocalDate desde, LocalDate hasta,
@@ -208,6 +217,20 @@ public class OperacionServiceImpl implements OperacionService {
         }
         return almacen;
     }
+
+    // La cantidad debe respetar la unidad del material: enteros si no admite decimales y, en todo caso, máximo 2 decimales
+    private void validarCantidad(Material material, BigDecimal cantidad) {
+        int decimales = Math.max(cantidad.stripTrailingZeros().scale(), 0);
+        if (decimales > 0 && !material.isPermiteDecimales()) {
+            throw new ReglaNegocioException("El material " + material.getCodigo() + " ("
+                    + material.getUnidadMedida() + ") solo admite cantidades enteras");
+        }
+        if (decimales > 2) {
+            throw new ReglaNegocioException("El material " + material.getCodigo()
+                    + " admite como máximo 2 decimales");
+        }
+    }
+
     private Almacen cargarAlmacen(Long id, Map<Long, Almacen> cache) {
         if (id == null) {
             return null;

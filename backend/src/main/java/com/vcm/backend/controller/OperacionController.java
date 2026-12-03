@@ -5,6 +5,7 @@ import com.vcm.backend.dto.response.OperacionResponse;
 import com.vcm.backend.enums.EstadoOperacion;
 import com.vcm.backend.enums.TipoOperacion;
 import com.vcm.backend.service.OperacionService;
+import com.vcm.backend.dto.response.SiguienteNumeroResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -48,6 +49,11 @@ public class OperacionController {
     @GetMapping("/{id}")
     public OperacionResponse obtener(@PathVariable Long id) {
         return service.obtener(id);
+    }
+
+    @GetMapping("/siguiente-numero")
+    public SiguienteNumeroResponse siguienteNumero(@RequestParam TipoOperacion tipo) {
+        return new SiguienteNumeroResponse(tipo, service.siguienteNumero(tipo));
     }
 
     @PatchMapping("/{id}/anular")

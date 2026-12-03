@@ -1,12 +1,14 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { LucidePlus, LucideTrash } from '@lucide/angular';
-
 import { Material } from '@shared/models/inventario';
 import { Catalogos } from '@shared/services/catalogos';
+import { Operaciones } from '@shared/services/operaciones';
 import { BuscadorMateriales } from '@shared/components/buscador-materiales/buscador-materiales';
 import { EncabezadoFormulario } from '@shared/components/encabezado-formulario/encabezado-formulario';
 import { AccionesFormulario } from '@shared/components/acciones-formulario/acciones-formulario';
+import { mensajeError } from '@shared/utils/errores';
 import {
   claseCampo,
   claseCampoTabla,
@@ -18,10 +20,9 @@ import {
   irAlPrimerError,
   limpiarNumero,
   limpiarSerie,
+  maximoDosDecimales,
+  unirLista,
 } from '@shared/utils/validaciones';
-import { HttpErrorResponse } from '@angular/common/http';
-import { Operaciones } from '@shared/services/operaciones';
-import { mensajeError } from '@shared/utils/errores';
 
 interface Linea {
   material: Material;
@@ -52,13 +53,16 @@ export class NuevoIngreso {
   almacenes = this.catalogos.almacenes;
   materiales = this.catalogos.materiales;
 
-  // Datos del ingreso (la fecha empieza vacía)
-  fecha = '';
+  // Datos del ingreso (la fecha empieza con la de hoy)
+  fecha = hoyISO();
   motivo = '';
   tipoDocumento = '';
-  serie = '';
   numeroDocumento = '';
+  serie = '';
   observaciones = '';
+
+  // "" = Libre: no rellena el almacén de las filas
+  almacenGeneral = '';
 
   lineas = signal<Linea[]>([]);
   seleccionados = computed(() => this.lineas().map((l) => l.material.codigo));
@@ -66,14 +70,31 @@ export class NuevoIngreso {
 
   intentado = signal(false);
   error = signal('');
+  enviando = signal(false);
   guardado = signal(false);
   numeroGuardado = signal(0);
-  enviando = signal(false);
+
+  // Número que el backend asignaría hoy (estimado)
+  numeroEstimado = signal<number | null>(null);
+  etiquetaCorrelativo = computed(() =>
+    this.numeroEstimado() ? `Ingreso N.º ${this.numeroEstimado()}` : '',
+  );
 
   clase = claseCampo;
   claseLinea = claseCampoTabla;
   get hoy() {
     return hoyISO();
+  }
+
+  constructor() {
+    this.cargarCorrelativo();
+  }
+
+  private cargarCorrelativo() {
+    this.operaciones.siguienteNumero('INGRESO').subscribe({
+      next: (n) => this.numeroEstimado.set(n),
+      error: () => this.numeroEstimado.set(null),
+    });
   }
 
   // ---------- Validaciones ----------
@@ -87,7 +108,12 @@ export class NuevoIngreso {
     return l.almacen ? '' : 'Elige almacén';
   }
   vCantidad(l: Linea) {
-    return l.cantidad !== null && l.cantidad > 0 ? '' : 'Mayor que cero';
+    const c = l.cantidad;
+    if (c === null || !(c > 0)) return 'Mayor que cero';
+    if (this.admiteDecimales(l)) {
+      return maximoDosDecimales(c) ? '' : 'Máx. 2 decimales';
+    }
+    return Number.isInteger(c) ? '' : 'Solo enteros';
   }
 
   // Solo muestra el error después de intentar guardar
@@ -119,6 +145,25 @@ export class NuevoIngreso {
     );
   }
 
+  // Texto de lo que falta, para la barra de acciones ('' = todo completo)
+  avisoFaltantes(): string {
+    const faltan: string[] = [];
+    if (errorFecha(this.fecha)) faltan.push('Fecha');
+    if (this.vMotivo()) faltan.push('Motivo');
+    if (this.vTipoDocumento()) faltan.push('Tipo de documento');
+    if (errorNumero(this.numeroDocumento)) faltan.push('N.º de documento');
+    if (errorSerie(this.serie)) faltan.push('Serie válida');
+
+    const lineas = this.lineas();
+    if (lineas.length === 0) {
+      faltan.push('agregar al menos 1 material');
+    } else {
+      if (lineas.some((l) => this.vAlmacen(l))) faltan.push('almacén en cada material');
+      if (lineas.some((l) => this.vCantidad(l))) faltan.push('cantidad válida en cada material');
+    }
+    return unirLista(faltan);
+  }
+
   alEscribirSerie(ev: Event) {
     this.serie = limpiarSerie(ev);
   }
@@ -136,11 +181,45 @@ export class NuevoIngreso {
 
   agregar(m: Material) {
     if (this.seleccionados().includes(m.codigo)) return;
-    this.lineas.update((l) => [...l, { material: m, almacen: '', cantidad: null }]);
+    this.lineas.update((l) => [
+      ...l,
+      { material: m, almacen: this.almacenGeneral, cantidad: null },
+    ]);
   }
 
   quitar(index: number) {
     this.lineas.update((l) => l.filter((_, i) => i !== index));
+  }
+
+  // ---------- Almacén ----------
+  // El almacén general se aplica a todas las filas (también a las que se cambiaron a mano)
+  cambiarAlmacenGeneral(valor: string) {
+    this.almacenGeneral = valor;
+    if (!valor) return;
+    for (const l of this.lineas()) {
+      l.almacen = valor;
+    }
+  }
+
+  // Cambiar el almacén de una fila a mano deja el almacén general en "Libre"
+  cambiarAlmacenLinea(l: Linea, valor: string) {
+    l.almacen = valor;
+    this.almacenGeneral = '';
+  }
+
+  // ---------- Cantidad y stock ----------
+  admiteDecimales(l: Linea): boolean {
+    return l.material.permiteDecimales;
+  }
+
+  stockActual(l: Linea): number | null {
+    return l.almacen ? this.catalogos.stockEn(l.almacen, l.material.codigo) : null;
+  }
+
+  stockNuevo(l: Linea): number | null {
+    const actual = this.stockActual(l);
+    if (actual === null || !l.cantidad || l.cantidad <= 0) return null;
+    return Math.round((actual + l.cantidad) * 10000) / 10000;
   }
 
   // ---------- Guardar ----------
@@ -149,7 +228,7 @@ export class NuevoIngreso {
     this.intentado.set(true);
 
     if (!this.formularioValido()) {
-      this.error.set('Revisa los campos marcados en rojo.');
+      this.error.set(''); // la barra de acciones ya indica qué falta
       irAlPrimerError();
       return;
     }
@@ -186,16 +265,18 @@ export class NuevoIngreso {
   }
 
   nuevoIngreso() {
-    this.fecha = '';
+    this.fecha = hoyISO();
     this.motivo = '';
     this.tipoDocumento = '';
-    this.serie = '';
     this.numeroDocumento = '';
+    this.serie = '';
     this.observaciones = '';
+    this.almacenGeneral = '';
     this.lineas.set([]);
     this.intentado.set(false);
     this.error.set('');
     this.guardado.set(false);
+    this.cargarCorrelativo();
     irAId('titulo-formulario', 'start');
   }
 }

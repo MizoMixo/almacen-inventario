@@ -3,6 +3,7 @@ export interface Material {
   codigo: string;
   nombre: string;
   unidad: string;
+  permiteDecimales: boolean;
 }
 
 // Stock por almacén y por código de material

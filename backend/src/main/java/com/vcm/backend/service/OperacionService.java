@@ -19,4 +19,6 @@ public interface OperacionService {
                                    EstadoOperacion estado, String q, int limite);
 
     OperacionResponse anular(Long id);
+
+    int siguienteNumero(TipoOperacion tipo);
 }

@@ -9,10 +9,11 @@ public record MaterialResponse(
         String nombre,
         String unidad,
         BigDecimal stockMinimo,
+        boolean permiteDecimales,
         boolean activo) {
 
     public static MaterialResponse de(Material m) {
         return new MaterialResponse(m.getId(), m.getCodigo(), m.getNombre(),
-                m.getUnidadMedida(), m.getStockMinimo(), m.isActivo());
+                m.getUnidadMedida(), m.getStockMinimo(), m.isPermiteDecimales(), m.isActivo());
     }
 }

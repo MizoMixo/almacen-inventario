@@ -11,5 +11,6 @@ public record MaterialRequest(
         @NotBlank @Size(max = 20) String codigo,
         @NotBlank @Size(max = 150) String nombre,
         @NotBlank @Size(max = 20) String unidad,
-        @NotNull @PositiveOrZero BigDecimal stockMinimo) {
+        @NotNull @PositiveOrZero BigDecimal stockMinimo,
+        Boolean permiteDecimales) {
 }

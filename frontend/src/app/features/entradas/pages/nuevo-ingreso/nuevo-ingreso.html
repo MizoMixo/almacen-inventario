@@ -3,6 +3,8 @@
 <app-encabezado-formulario
   titulo="Nuevo ingreso"
   subtitulo="Completa los datos y agrega los materiales recibidos."
+  rutaVolver="/entradas"
+  [correlativo]="guardado() ? '' : etiquetaCorrelativo()"
   [guardado]="guardado()"
   [mensajeGuardado]="
     'Ingreso N.º ' + numeroGuardado() + ' guardado. No se puede editar ni guardar por segunda vez.'
@@ -16,6 +18,7 @@
     <h2 class="text-lg font-bold text-[#16304f] mb-4">Datos del ingreso</h2>
 
     <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <!-- Fila 1: fecha y motivo -->
       <div>
         <label class="block text-xs font-semibold mb-1">Fecha de ingreso *</label>
         <input type="date" [(ngModel)]="fecha" [max]="hoy" [class]="clase(er.fecha)" />
@@ -24,7 +27,7 @@
         }
       </div>
 
-      <div>
+      <div class="md:col-span-2">
         <label class="block text-xs font-semibold mb-1">Motivo de ingreso *</label>
         <select [(ngModel)]="motivo" [class]="clase(er.motivo)">
           <option value="">Seleccionar motivo</option>
@@ -37,6 +40,7 @@
         }
       </div>
 
+      <!-- Fila 2: documento (tipo, número y serie) -->
       <div>
         <label class="block text-xs font-semibold mb-1">Tipo de documento *</label>
         <select [(ngModel)]="tipoDocumento" [class]="clase(er.tipoDocumento)">
@@ -47,22 +51,6 @@
         </select>
         @if (er.tipoDocumento) {
           <p class="mt-1 text-xs text-red-600">{{ er.tipoDocumento }}</p>
-        }
-      </div>
-
-      <div>
-        <label class="block text-xs font-semibold mb-1">Serie</label>
-        <input
-          type="text"
-          [value]="serie"
-          (input)="alEscribirSerie($event)"
-          maxlength="10"
-          placeholder="Ej.: F001"
-          autocomplete="off"
-          [class]="clase(er.serie)"
-        />
-        @if (er.serie) {
-          <p class="mt-1 text-xs text-red-600">{{ er.serie }}</p>
         }
       </div>
 
@@ -83,8 +71,30 @@
         }
       </div>
 
+      <div>
+        <label class="block text-xs font-semibold mb-1">
+          Serie <span class="font-normal text-slate-400">(opcional)</span>
+        </label>
+        <input
+          type="text"
+          [value]="serie"
+          (input)="alEscribirSerie($event)"
+          maxlength="10"
+          placeholder="Ej.: F001"
+          autocomplete="off"
+          [class]="clase(er.serie)"
+        />
+        @if (er.serie) {
+          <p class="mt-1 text-xs text-red-600">{{ er.serie }}</p>
+        }
+      </div>
+
+      <!-- Observaciones -->
       <div class="md:col-span-3">
-        <label class="block text-xs font-semibold mb-1">Observaciones</label>
+        <div class="flex items-center justify-between mb-1">
+          <label class="block text-xs font-semibold">Observaciones</label>
+          <span class="text-[11px] font-mono text-slate-400">{{ observaciones.length }} / 300</span>
+        </div>
         <textarea
           [(ngModel)]="observaciones"
           rows="3"
@@ -98,20 +108,41 @@
 
   <!-- Materiales recibidos -->
   <section class="bg-white rounded-2xl shadow-md p-6 mb-6">
-    <div class="flex items-start justify-between gap-4 mb-4">
+    <div class="flex flex-col lg:flex-row lg:items-start justify-between gap-4 mb-4">
       <div>
         <h2 class="text-lg font-bold text-[#16304f]">Materiales recibidos</h2>
         <p class="text-sm text-slate-600">Busca un material y completa su almacén y cantidad.</p>
       </div>
-      <button
-        type="button"
-        (click)="abrirBuscador()"
-        [disabled]="guardado()"
-        class="flex items-center gap-2 bg-[#446c96] hover:bg-[#3a5f86] text-white text-sm font-semibold rounded-lg px-4 py-2.5 shrink-0 disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed"
-      >
-        <svg lucidePlus [size]="16"></svg>
-        Buscar material
-      </button>
+
+      <div class="flex flex-wrap items-center gap-3 shrink-0">
+        <!-- Herramienta rápida: rellena el almacén de las filas -->
+        <label
+          class="flex items-center gap-2 rounded-xl bg-slate-50 border border-slate-200 px-3 py-1.5 text-xs text-slate-600"
+          title="Aplica este almacén a todas las filas. Si cambias una fila a mano, vuelve a Libre"
+        >
+          <span class="font-semibold">Almacén destino general:</span>
+          <select
+            [ngModel]="almacenGeneral"
+            (ngModelChange)="cambiarAlmacenGeneral($event)"
+            class="bg-transparent text-sm font-semibold text-slate-800 focus:outline-none"
+          >
+            <option value="">Libre</option>
+            @for (a of almacenes; track a) {
+              <option [value]="a">{{ a }}</option>
+            }
+          </select>
+        </label>
+
+        <button
+          type="button"
+          (click)="abrirBuscador()"
+          [disabled]="guardado()"
+          class="flex items-center gap-2 bg-[#446c96] hover:bg-[#3a5f86] text-white text-sm font-semibold rounded-lg px-4 py-2.5 shrink-0 disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed"
+        >
+          <svg lucidePlus [size]="16"></svg>
+          Buscar material
+        </button>
+      </div>
     </div>
 
     <div class="overflow-x-auto">
@@ -130,13 +161,20 @@
             @let eAlm = e(vAlmacen(l));
             @let eCant = e(vCantidad(l));
             <tr class="border-b border-slate-200">
-              <td class="py-2 px-3">{{ l.material.codigo }}</td>
-              <td class="py-2 px-3">
+              <td class="py-2 px-3 align-top">{{ l.material.codigo }}</td>
+              <td class="py-2 px-3 align-top">
                 {{ l.material.nombre }}
                 <span class="text-slate-500">({{ l.material.unidad }})</span>
+                @if (admiteDecimales(l)) {
+                  <p class="text-[11px] text-sky-700">Admite decimales</p>
+                }
               </td>
-              <td class="py-2 px-3">
-                <select [(ngModel)]="l.almacen" [class]="claseLinea(eAlm)">
+              <td class="py-2 px-3 align-top">
+                <select
+                  [ngModel]="l.almacen"
+                  (ngModelChange)="cambiarAlmacenLinea(l, $event)"
+                  [class]="claseLinea(eAlm)"
+                >
                   <option value="">Seleccionar</option>
                   @for (a of almacenes; track a) {
                     <option [value]="a">{{ a }}</option>
@@ -146,19 +184,37 @@
                   <p class="mt-1 text-xs text-red-600">{{ eAlm }}</p>
                 }
               </td>
-              <td class="py-2 px-3 w-36">
-                <input
-                  type="number"
-                  min="0"
-                  step="any"
-                  [(ngModel)]="l.cantidad"
-                  [class]="claseLinea(eCant)"
-                />
+              <td class="py-2 px-3 w-56 align-top">
+                <div class="flex items-center gap-2">
+                  <input
+                    type="number"
+                    min="0"
+                    [step]="admiteDecimales(l) ? '0.01' : '1'"
+                    [(ngModel)]="l.cantidad"
+                    [class]="claseLinea(eCant)"
+                  />
+                  <span class="text-xs font-medium text-slate-500">{{ l.material.unidad }}</span>
+                </div>
                 @if (eCant) {
                   <p class="mt-1 text-xs text-red-600">{{ eCant }}</p>
                 }
+                @if (stockActual(l) !== null) {
+                  <p class="mt-1.5 text-[11px]">
+                    @if (stockNuevo(l) !== null) {
+                      <span class="text-slate-400">Stock: {{ stockActual(l) }}</span>
+                      <span class="mx-1 text-slate-400">→</span>
+                      <span class="font-semibold text-emerald-600"
+                        >Nuevo: {{ stockNuevo(l) }} {{ l.material.unidad }}</span
+                      >
+                    } @else {
+                      <span class="text-slate-400"
+                        >Stock actual: {{ stockActual(l) }} {{ l.material.unidad }}</span
+                      >
+                    }
+                  </p>
+                }
               </td>
-              <td class="py-2 px-3 text-right">
+              <td class="py-2 px-3 text-right align-top">
                 @if (!guardado()) {
                   <button
                     type="button"
@@ -197,6 +253,8 @@
 <app-acciones-formulario
   [guardado]="guardado()"
   [error]="error()"
+  [aviso]="avisoFaltantes()"
+  [enviando]="enviando()"
   rutaVolver="/entradas"
   textoGuardar="Guardar ingreso"
   textoVolver="Volver a entradas"

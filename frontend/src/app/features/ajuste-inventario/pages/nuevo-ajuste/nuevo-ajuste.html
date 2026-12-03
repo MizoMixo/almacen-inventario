@@ -3,6 +3,8 @@
 <app-encabezado-formulario
   [titulo]="esGeneral() ? 'Conteo general trimestral' : 'Nuevo ajuste puntual'"
   subtitulo="Selecciona el almacén y busca los materiales cuyo stock físico difiere del sistema."
+  rutaVolver="/ajuste-inventario"
+  [correlativo]="guardado() ? '' : etiquetaCorrelativo()"
   [guardado]="guardado()"
   [mensajeGuardado]="
     'Ajuste N.º ' + numeroGuardado() + ' guardado. No se puede editar ni guardar por segunda vez.'
@@ -57,7 +59,10 @@
       </div>
 
       <div>
-        <label class="block text-xs font-semibold mb-1">Documento / Acta de respaldo</label>
+        <label class="block text-xs font-semibold mb-1">
+          Documento / Acta de respaldo
+          <span class="font-normal text-slate-400">(opcional)</span>
+        </label>
         <input
           type="text"
           [value]="documento"
@@ -73,9 +78,12 @@
       </div>
 
       <div class="md:col-span-2">
-        <label class="block text-xs font-semibold mb-1"
-          >Justificación / Observaciones de auditoría *</label
-        >
+        <div class="flex items-center justify-between mb-1">
+          <label class="block text-xs font-semibold"
+            >Justificación / Observaciones de auditoría *</label
+          >
+          <span class="text-[11px] font-mono text-slate-400">{{ justificacion.length }} / 200</span>
+        </div>
         <input
           type="text"
           [(ngModel)]="justificacion"
@@ -153,20 +161,27 @@
             @let d = diferencia(l);
             @let eFis = e(vFisico(l));
             <tr class="border-b border-slate-200">
-              <td class="py-2 px-3 font-mono text-xs text-emerald-700">{{ l.material.codigo }}</td>
-              <td class="py-2 px-3">
-                <p class="font-medium">{{ l.material.nombre }}</p>
-                <p class="text-xs text-slate-500">Unidad: {{ l.material.unidad }}</p>
+              <td class="py-2 px-3 font-mono text-xs text-emerald-700 align-top">
+                {{ l.material.codigo }}
               </td>
-              <td class="py-2 px-3 text-right font-semibold">
+              <td class="py-2 px-3 align-top">
+                <p class="font-medium">{{ l.material.nombre }}</p>
+                <p class="text-xs text-slate-500">
+                  Unidad: {{ l.material.unidad }}
+                  @if (l.material.permiteDecimales) {
+                    <span class="text-sky-700"> · Admite decimales</span>
+                  }
+                </p>
+              </td>
+              <td class="py-2 px-3 text-right font-semibold align-top">
                 {{ l.sistema }} {{ l.material.unidad }}
               </td>
-              <td class="py-2 px-3">
+              <td class="py-2 px-3 align-top">
                 <div class="flex items-center gap-2">
                   <input
                     type="number"
                     min="0"
-                    step="any"
+                    [step]="l.material.permiteDecimales ? '0.01' : '1'"
                     [(ngModel)]="l.fisico"
                     [class]="claseLinea(eFis) + ' w-24 font-semibold'"
                   />
@@ -176,7 +191,7 @@
                   <p class="mt-1 text-xs text-red-600">{{ eFis }}</p>
                 }
               </td>
-              <td class="py-2 px-3">
+              <td class="py-2 px-3 align-top">
                 @if (d === null) {
                   <span class="text-slate-400">—</span>
                 } @else if (d > 0) {
@@ -196,7 +211,7 @@
                   >
                 }
               </td>
-              <td class="py-2 px-3">
+              <td class="py-2 px-3 align-top">
                 <input
                   type="text"
                   [(ngModel)]="l.nota"
@@ -205,7 +220,7 @@
                   class="w-full min-w-32 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm"
                 />
               </td>
-              <td class="py-2 px-3 text-right">
+              <td class="py-2 px-3 text-right align-top">
                 @if (!guardado()) {
                   <button
                     type="button"
@@ -254,6 +269,8 @@
 <app-acciones-formulario
   [guardado]="guardado()"
   [error]="error()"
+  [aviso]="avisoFaltantes()"
+  [enviando]="enviando()"
   rutaVolver="/ajuste-inventario"
   textoGuardar="Aplicar y guardar ajuste"
   textoVolver="Volver a ajustes"

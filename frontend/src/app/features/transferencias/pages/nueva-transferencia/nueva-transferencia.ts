@@ -1,12 +1,14 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { LucidePlus, LucideTrash } from '@lucide/angular';
-
 import { Material } from '@shared/models/inventario';
 import { Catalogos } from '@shared/services/catalogos';
+import { Operaciones } from '@shared/services/operaciones';
 import { BuscadorMateriales } from '@shared/components/buscador-materiales/buscador-materiales';
 import { EncabezadoFormulario } from '@shared/components/encabezado-formulario/encabezado-formulario';
 import { AccionesFormulario } from '@shared/components/acciones-formulario/acciones-formulario';
+import { mensajeError } from '@shared/utils/errores';
 import {
   claseCampo,
   claseCampoTabla,
@@ -16,14 +18,13 @@ import {
   irAId,
   irAlPrimerError,
   limpiarNumero,
+  maximoDosDecimales,
+  unirLista,
 } from '@shared/utils/validaciones';
-import { HttpErrorResponse } from '@angular/common/http';
-import { Operaciones } from '@shared/services/operaciones';
-import { mensajeError } from '@shared/utils/errores';
 
 interface Linea {
   material: Material;
-  stock: number;
+  stock: number; // stock en el origen al agregar la fila
   cantidad: number | null;
 }
 
@@ -50,8 +51,8 @@ export class NuevaTransferencia {
   tiposDocumento = this.catalogos.tiposDocumentoTransferencia;
   materiales = this.catalogos.materiales;
 
-  // Datos de la transferencia (la fecha empieza vacía)
-  fecha = '';
+  // Datos de la transferencia (la fecha empieza con la de hoy)
+  fecha = hoyISO();
   destino = '';
   motivo = this.motivos[0];
   tipoDocumento = '';
@@ -65,14 +66,30 @@ export class NuevaTransferencia {
 
   intentado = signal(false);
   error = signal('');
+  enviando = signal(false);
   guardado = signal(false);
   numeroGuardado = signal(0);
-  enviando = signal(false);
+
+  numeroEstimado = signal<number | null>(null);
+  etiquetaCorrelativo = computed(() =>
+    this.numeroEstimado() ? `Transferencia N.º ${this.numeroEstimado()}` : '',
+  );
 
   clase = claseCampo;
   claseLinea = claseCampoTabla;
   get hoy() {
     return hoyISO();
+  }
+
+  constructor() {
+    this.cargarCorrelativo();
+  }
+
+  private cargarCorrelativo() {
+    this.operaciones.siguienteNumero('TRANSFERENCIA').subscribe({
+      next: (n) => this.numeroEstimado.set(n),
+      error: () => this.numeroEstimado.set(null),
+    });
   }
 
   stockEn(codigo: string): number {
@@ -107,8 +124,14 @@ export class NuevaTransferencia {
     return this.tipoDocumento ? '' : 'Selecciona el tipo de documento.';
   }
   vCantidad(l: Linea) {
-    if (l.cantidad === null || l.cantidad <= 0) return 'Mayor que cero';
-    if (l.cantidad > l.stock) return 'Máx. ' + l.stock;
+    const c = l.cantidad;
+    if (c === null || !(c > 0)) return 'Mayor que cero';
+    if (l.material.permiteDecimales) {
+      if (!maximoDosDecimales(c)) return 'Máx. 2 decimales';
+    } else if (!Number.isInteger(c)) {
+      return 'Solo enteros';
+    }
+    if (c > l.stock) return 'Máx. ' + l.stock;
     return '';
   }
 
@@ -142,6 +165,25 @@ export class NuevaTransferencia {
     );
   }
 
+  // Texto de lo que falta, para la barra de acciones ('' = todo completo)
+  avisoFaltantes(): string {
+    const faltan: string[] = [];
+    if (errorFecha(this.fecha)) faltan.push('Fecha');
+    if (this.vOrigen()) faltan.push('Almacén de origen');
+    if (this.vDestino()) faltan.push('Almacén de destino');
+    if (this.vMotivo()) faltan.push('Motivo');
+    if (this.vTipoDocumento()) faltan.push('Documento de respaldo');
+    if (errorNumero(this.numeroDocumento)) faltan.push('N.º de documento');
+
+    const lineas = this.lineas();
+    if (lineas.length === 0) {
+      faltan.push('agregar al menos 1 material');
+    } else if (lineas.some((l) => this.vCantidad(l))) {
+      faltan.push('cantidad válida en cada material');
+    }
+    return unirLista(faltan);
+  }
+
   alEscribirNumero(ev: Event) {
     this.numeroDocumento = limpiarNumero(ev);
   }
@@ -166,13 +208,37 @@ export class NuevaTransferencia {
     this.lineas.update((l) => l.filter((_, i) => i !== index));
   }
 
+  // ---------- Cantidad y stock ----------
+  admiteDecimales(l: Linea): boolean {
+    return l.material.permiteDecimales;
+  }
+
+  private cantidadValida(l: Linea): number | null {
+    return l.cantidad !== null && l.cantidad > 0 ? l.cantidad : null;
+  }
+
+  restanteOrigen(l: Linea): number | null {
+    const c = this.cantidadValida(l);
+    return c === null ? null : Math.round((l.stock - c) * 10000) / 10000;
+  }
+
+  stockDestino(l: Linea): number | null {
+    return this.destino ? this.catalogos.stockEn(this.destino, l.material.codigo) : null;
+  }
+
+  nuevoDestino(l: Linea): number | null {
+    const c = this.cantidadValida(l);
+    const actual = this.stockDestino(l);
+    return c === null || actual === null ? null : Math.round((actual + c) * 10000) / 10000;
+  }
+
   // ---------- Guardar ----------
   guardar() {
     if (this.guardado() || this.enviando()) return;
     this.intentado.set(true);
 
     if (!this.formularioValido()) {
-      this.error.set('Revisa los campos marcados en rojo.');
+      this.error.set(''); // la barra de acciones ya indica qué falta
       irAlPrimerError();
       return;
     }
@@ -210,7 +276,7 @@ export class NuevaTransferencia {
   }
 
   nuevaTransferencia() {
-    this.fecha = '';
+    this.fecha = hoyISO();
     this.destino = '';
     this.motivo = this.motivos[0];
     this.tipoDocumento = '';
@@ -221,6 +287,7 @@ export class NuevaTransferencia {
     this.intentado.set(false);
     this.error.set('');
     this.guardado.set(false);
+    this.cargarCorrelativo();
     irAId('titulo-formulario', 'start');
   }
 }

@@ -4,6 +4,8 @@
   titulo="Nueva transferencia"
   subtitulo="Selecciona los almacenes de origen y destino y agrega los materiales a trasladar."
   etiquetaGuardado="Guardada · Solo lectura"
+  rutaVolver="/transferencias"
+  [correlativo]="guardado() ? '' : etiquetaCorrelativo()"
   [guardado]="guardado()"
   [mensajeGuardado]="
     'Transferencia N.º ' +
@@ -100,7 +102,10 @@
       </div>
 
       <div class="md:col-span-3">
-        <label class="block text-xs font-semibold mb-1">Observaciones</label>
+        <div class="flex items-center justify-between mb-1">
+          <label class="block text-xs font-semibold">Observaciones</label>
+          <span class="text-[11px] font-mono text-slate-400">{{ observaciones.length }} / 300</span>
+        </div>
         <textarea
           [(ngModel)]="observaciones"
           rows="3"
@@ -147,27 +152,53 @@
         <tbody>
           @for (l of lineas(); track l.material.codigo; let i = $index) {
             @let eCant = e(vCantidad(l));
+            @let resto = restanteOrigen(l);
+            @let nuevoDest = nuevoDestino(l);
             <tr class="border-b border-slate-200">
-              <td class="py-2 px-3">{{ l.material.codigo }}</td>
-              <td class="py-2 px-3">
+              <td class="py-2 px-3 align-top">{{ l.material.codigo }}</td>
+              <td class="py-2 px-3 align-top">
                 {{ l.material.nombre }}
                 <span class="text-slate-500">({{ l.material.unidad }})</span>
+                @if (admiteDecimales(l)) {
+                  <p class="text-[11px] text-sky-700">Admite decimales</p>
+                }
               </td>
-              <td class="py-2 px-3 font-semibold">{{ l.stock }} {{ l.material.unidad }}</td>
-              <td class="py-2 px-3 w-40">
-                <input
-                  type="number"
-                  min="0"
-                  [max]="l.stock"
-                  step="any"
-                  [(ngModel)]="l.cantidad"
-                  [class]="claseLinea(eCant)"
-                />
+              <td class="py-2 px-3 font-semibold align-top">
+                {{ l.stock }} {{ l.material.unidad }}
+              </td>
+              <td class="py-2 px-3 w-60 align-top">
+                <div class="flex items-center gap-2">
+                  <input
+                    type="number"
+                    min="0"
+                    [max]="l.stock"
+                    [step]="admiteDecimales(l) ? '0.01' : '1'"
+                    [(ngModel)]="l.cantidad"
+                    [class]="claseLinea(eCant)"
+                  />
+                  <span class="text-xs font-medium text-slate-500">{{ l.material.unidad }}</span>
+                </div>
                 @if (eCant) {
                   <p class="mt-1 text-xs text-red-600">{{ eCant }}</p>
                 }
+                @if (resto !== null) {
+                  <p class="mt-1.5 text-[11px]">
+                    <span class="text-slate-400">Origen: {{ l.stock }} →</span>
+                    <span
+                      [class]="'font-semibold ' + (resto < 0 ? 'text-rose-600' : 'text-amber-600')"
+                    >
+                      {{ resto }}
+                    </span>
+                  </p>
+                  @if (nuevoDest !== null) {
+                    <p class="text-[11px]">
+                      <span class="text-slate-400">Destino: {{ stockDestino(l) }} →</span>
+                      <span class="font-semibold text-emerald-600"> {{ nuevoDest }}</span>
+                    </p>
+                  }
+                }
               </td>
-              <td class="py-2 px-3 text-right">
+              <td class="py-2 px-3 text-right align-top">
                 @if (!guardado()) {
                   <button
                     type="button"
@@ -206,6 +237,8 @@
 <app-acciones-formulario
   [guardado]="guardado()"
   [error]="error()"
+  [aviso]="avisoFaltantes()"
+  [enviando]="enviando()"
   rutaVolver="/transferencias"
   textoGuardar="Guardar transferencia"
   textoVolver="Volver a transferencias"

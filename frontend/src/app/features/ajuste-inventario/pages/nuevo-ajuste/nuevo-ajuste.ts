@@ -1,13 +1,15 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { LucideDownload, LucidePlus, LucideTrash } from '@lucide/angular';
-
 import { Material } from '@shared/models/inventario';
 import { Catalogos } from '@shared/services/catalogos';
+import { Operaciones } from '@shared/services/operaciones';
 import { BuscadorMateriales } from '@shared/components/buscador-materiales/buscador-materiales';
 import { EncabezadoFormulario } from '@shared/components/encabezado-formulario/encabezado-formulario';
 import { AccionesFormulario } from '@shared/components/acciones-formulario/acciones-formulario';
+import { mensajeError } from '@shared/utils/errores';
 import {
   claseCampo,
   claseCampoTabla,
@@ -15,10 +17,9 @@ import {
   hoyISO,
   irAId,
   irAlPrimerError,
+  maximoDosDecimales,
+  unirLista,
 } from '@shared/utils/validaciones';
-import { HttpErrorResponse } from '@angular/common/http';
-import { Operaciones } from '@shared/services/operaciones';
-import { mensajeError } from '@shared/utils/errores';
 
 interface Linea {
   material: Material;
@@ -52,8 +53,8 @@ export class NuevoAjuste {
   tipoGeneral = this.catalogos.tipoAjusteGeneral;
   materiales = this.catalogos.materiales;
 
-  // Datos del ajuste (la fecha empieza vacía). Desde "Conteo general trimestral" el tipo ya viene elegido.
-  fecha = '';
+  // Datos del ajuste (la fecha empieza con la de hoy). Desde "Conteo general trimestral" el tipo ya viene elegido.
+  fecha = hoyISO();
   tipo =
     this.route.snapshot.queryParamMap.get('tipo') === 'general' ? this.tipoGeneral : this.tipos[0];
   documento = '';
@@ -67,14 +68,30 @@ export class NuevoAjuste {
 
   intentado = signal(false);
   error = signal('');
+  enviando = signal(false);
   guardado = signal(false);
   numeroGuardado = signal(0);
-  enviando = signal(false);
+
+  numeroEstimado = signal<number | null>(null);
+  etiquetaCorrelativo = computed(() =>
+    this.numeroEstimado() ? `Ajuste N.º ${this.numeroEstimado()}` : '',
+  );
 
   clase = claseCampo;
   claseLinea = claseCampoTabla;
   get hoy() {
     return hoyISO();
+  }
+
+  constructor() {
+    this.cargarCorrelativo();
+  }
+
+  private cargarCorrelativo() {
+    this.operaciones.siguienteNumero('AJUSTE').subscribe({
+      next: (n) => this.numeroEstimado.set(n),
+      error: () => this.numeroEstimado.set(null),
+    });
   }
 
   esGeneral() {
@@ -122,9 +139,12 @@ export class NuevoAjuste {
     return '';
   }
   vFisico(l: Linea) {
-    return l.fisico === null || l.fisico === undefined || l.fisico < 0
-      ? 'Obligatorio (0 o más)'
-      : '';
+    const f = l.fisico;
+    if (f === null || f === undefined || f < 0) return 'Obligatorio (0 o más)';
+    if (l.material.permiteDecimales) {
+      return maximoDosDecimales(f) ? '' : 'Máx. 2 decimales';
+    }
+    return Number.isInteger(f) ? '' : 'Solo enteros';
   }
 
   e(mensaje: string) {
@@ -153,6 +173,26 @@ export class NuevoAjuste {
       lineas.length > 0 &&
       lineas.every((l) => !this.vFisico(l))
     );
+  }
+
+  // Texto de lo que falta, para la barra de acciones ('' = todo completo)
+  avisoFaltantes(): string {
+    const faltan: string[] = [];
+    if (errorFecha(this.fecha)) faltan.push('Fecha');
+    if (this.vAlmacen()) faltan.push('Almacén');
+    if (this.vTipo()) faltan.push('Tipo de ajuste');
+    if (this.vDocumento()) faltan.push('Acta válida');
+    if (this.vJustificacion()) faltan.push('Justificación');
+
+    const lineas = this.lineas();
+    if (lineas.length === 0) {
+      faltan.push('agregar al menos 1 material');
+    } else if (lineas.some((l) => this.vFisico(l))) {
+      faltan.push('stock físico válido en cada material');
+    } else if (lineas.every((l) => (this.diferencia(l) ?? 0) === 0)) {
+      faltan.push('al menos una diferencia con el sistema');
+    }
+    return unirLista(faltan);
   }
 
   alEscribirDocumento(ev: Event) {
@@ -227,12 +267,12 @@ export class NuevoAjuste {
     this.intentado.set(true);
 
     if (!this.formularioValido()) {
-      this.error.set('Revisa los campos marcados en rojo.');
+      this.error.set(''); // la barra de acciones ya indica qué falta
       irAlPrimerError();
       return;
     }
 
-    // Solo las líneas con diferencia generan movimientos (el backend vuelve a calcularlo)
+    // Solo las líneas con diferencia generan movimientos
     const hayDiferencias = this.lineas().some((l) => (this.diferencia(l) ?? 0) !== 0);
     if (!hayDiferencias) {
       this.error.set('No hay diferencias que aplicar: todo coincide con el stock del sistema.');
@@ -273,7 +313,7 @@ export class NuevoAjuste {
   }
 
   nuevoAjuste() {
-    this.fecha = '';
+    this.fecha = hoyISO();
     this.tipo = this.tipos[0];
     this.documento = '';
     this.justificacion = '';
@@ -283,6 +323,7 @@ export class NuevoAjuste {
     this.intentado.set(false);
     this.error.set('');
     this.guardado.set(false);
+    this.cargarCorrelativo();
     irAId('titulo-formulario', 'start');
   }
 }

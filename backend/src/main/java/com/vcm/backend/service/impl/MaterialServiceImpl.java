@@ -73,5 +73,8 @@ public class MaterialServiceImpl implements MaterialService {
         m.setNombre(r.nombre().trim());
         m.setUnidadMedida(r.unidad().trim());
         m.setStockMinimo(r.stockMinimo());
+        if (r.permiteDecimales() != null) {
+            m.setPermiteDecimales(r.permiteDecimales());
+        }
     }
 }

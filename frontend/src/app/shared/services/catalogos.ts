@@ -22,6 +22,7 @@ interface MaterialApi {
   codigo: string;
   nombre: string;
   unidad: string;
+  permiteDecimales: boolean;
   activo: boolean;
 }
 interface StockApi {
@@ -133,7 +134,13 @@ export class Catalogos {
 
         this.materiales = d.materiales
           .filter((m) => m.activo)
-          .map((m) => ({ id: m.id, codigo: m.codigo, nombre: m.nombre, unidad: m.unidad }));
+          .map((m) => ({
+            id: m.id,
+            codigo: m.codigo,
+            nombre: m.nombre,
+            unidad: m.unidad,
+            permiteDecimales: m.permiteDecimales,
+          }));
 
         this.aplicarStock(d.stock);
       }),

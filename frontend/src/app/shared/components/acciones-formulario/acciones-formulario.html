@@ -1,29 +1,52 @@
-<div class="flex flex-col items-end gap-2">
+<div
+  class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 bg-white/95 backdrop-blur border border-slate-200 shadow-lg rounded-2xl px-5 py-3.5"
+>
   @if (!guardado()) {
-    @if (error()) {
-      <p class="text-sm text-rose-600">{{ error() }}</p>
-    }
-    <div class="flex items-center gap-3">
+    <!-- Aviso: error del servidor o lo que falta completar -->
+    <div class="text-xs">
+      @if (error()) {
+        <p class="text-sm text-rose-600">{{ error() }}</p>
+      } @else if (aviso() !== null) {
+        @if (aviso()) {
+          <span class="inline-flex items-start gap-2 text-slate-500">
+            <span class="mt-1 h-2 w-2 shrink-0 rounded-full bg-amber-500"></span>
+            <span>
+              Falta completar:
+              <strong class="font-medium text-slate-700">{{ aviso() }}</strong>
+            </span>
+          </span>
+        } @else {
+          <span class="inline-flex items-center gap-2 font-medium text-emerald-700">
+            <span class="h-2 w-2 shrink-0 rounded-full bg-emerald-500"></span>
+            Formulario completo y listo para guardar
+          </span>
+        }
+      }
+    </div>
+
+    <div class="flex items-center justify-end gap-3">
       <a [routerLink]="rutaVolver()" class="text-sm font-semibold text-slate-600 hover:underline"
         >Cancelar</a
       >
       <button
         type="button"
         (click)="guardar.emit()"
-        class="bg-[#446c96] hover:bg-[#3a5f86] text-white text-sm font-semibold rounded-lg px-5 py-2.5 shadow"
+        [disabled]="enviando()"
+        class="bg-[#446c96] hover:bg-[#3a5f86] disabled:opacity-60 text-white text-sm font-semibold rounded-xl px-5 py-2.5 shadow"
       >
-        {{ textoGuardar() }}
+        {{ enviando() ? 'Guardando...' : textoGuardar() }}
       </button>
     </div>
   } @else {
-    <div class="flex items-center gap-3">
+    <div></div>
+    <div class="flex items-center justify-end gap-3">
       <a [routerLink]="rutaVolver()" class="text-sm font-semibold text-slate-600 hover:underline">{{
         textoVolver()
       }}</a>
       <button
         type="button"
         (click)="nuevo.emit()"
-        class="bg-[#446c96] hover:bg-[#3a5f86] text-white text-sm font-semibold rounded-lg px-5 py-2.5 shadow"
+        class="bg-[#446c96] hover:bg-[#3a5f86] text-white text-sm font-semibold rounded-xl px-5 py-2.5 shadow"
       >
         {{ textoNuevo() }}
       </button>

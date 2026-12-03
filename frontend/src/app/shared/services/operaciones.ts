@@ -92,6 +92,15 @@ export class Operaciones {
     );
   }
 
+  // Número que el backend asignaría hoy a la siguiente operación de ese tipo (estimado)
+  siguienteNumero(tipo: TipoOperacion): Observable<number> {
+    return this.http
+      .get<{ tipo: TipoOperacion; numero: number }>(`${API_URL}/operaciones/siguiente-numero`, {
+        params: { tipo },
+      })
+      .pipe(map((r) => r.numero));
+  }
+
   todas(): Operacion[] {
     return [...this.datos].sort((a, b) => b.fecha.localeCompare(a.fecha) || b.id - a.id);
   }
