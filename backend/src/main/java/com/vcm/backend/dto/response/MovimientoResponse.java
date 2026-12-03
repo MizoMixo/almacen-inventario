@@ -14,7 +14,8 @@ public record MovimientoResponse(
         String almacen,
         TipoMovimiento tipo,
         BigDecimal cantidad,
-        String nota
+        String nota,
+        String causa
 ) {
     public static MovimientoResponse de(Movimiento m) {
         return new MovimientoResponse(
@@ -26,6 +27,7 @@ public record MovimientoResponse(
                 m.getAlmacen().getNombre(),
                 m.getTipo(),
                 m.getCantidad(),
-                m.getNota());
+                m.getNota(),
+                m.getCausa() == null ? null : m.getCausa().getNombre());
     }
 }

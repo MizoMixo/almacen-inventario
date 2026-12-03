@@ -55,6 +55,10 @@ public class Operacion {
     @JoinColumn(name = "receptor_id")
     private Personal receptor;
 
+    // Proveedor, donante o entidad con la que se hizo la operación (según el motivo)
+    @Column(length = 150)
+    private String tercero;
+
     @Column(length = 300)
     private String observaciones;
 

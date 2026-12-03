@@ -3,6 +3,7 @@ package com.vcm.backend.strategy;
 import com.vcm.backend.dto.request.OperacionRequest;
 import com.vcm.backend.entity.Almacen;
 import com.vcm.backend.entity.Material;
+import com.vcm.backend.entity.MotivoOperacion;
 import com.vcm.backend.entity.Movimiento;
 import com.vcm.backend.enums.TipoMovimiento;
 import com.vcm.backend.enums.TipoOperacion;
@@ -13,6 +14,7 @@ import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
 import java.util.List;
+
 
 @Component
 @RequiredArgsConstructor
@@ -26,13 +28,8 @@ public class SalidaStrategy implements OperacionStrategy {
     }
 
     @Override
-    public void validar(OperacionRequest request) {
-        if (request.areaId() == null) {
-            throw new ReglaNegocioException("El área solicitante es obligatoria en una salida");
-        }
-        if (request.receptorId() == null) {
-            throw new ReglaNegocioException("El receptor es obligatorio en una salida");
-        }
+    public void validar(OperacionRequest request, MotivoOperacion motivo) {
+        // Área y receptor ya no son fijos: cada motivo decide si los exige (ValidadorMotivo)
     }
 
     @Override

@@ -40,4 +40,9 @@ public class Movimiento {
 
     @Column(length = 100)
     private String nota;
+
+    // Causa de la diferencia (solo en ajustes de inventario)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "causa_id")
+    private CausaDiferencia causa;
 }

@@ -1,5 +1,6 @@
 package com.vcm.backend.service;
 
+import com.vcm.backend.dto.response.CausaDiferenciaResponse;
 import com.vcm.backend.dto.response.ItemCatalogoResponse;
 import com.vcm.backend.dto.response.MotivoResponse;
 import com.vcm.backend.dto.response.PersonalResponse;
@@ -18,4 +19,6 @@ public interface CatalogoService {
     List<PersonalResponse> personal();
 
     List<MotivoResponse> motivos(TipoOperacion tipo);
+
+    List<CausaDiferenciaResponse> causasDiferencia();
 }

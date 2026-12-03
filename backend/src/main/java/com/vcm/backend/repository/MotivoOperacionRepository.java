@@ -8,7 +8,7 @@ import java.util.List;
 
 public interface MotivoOperacionRepository extends JpaRepository<MotivoOperacion, Long> {
 
-    List<MotivoOperacion> findByActivoTrueOrderById();
+    List<MotivoOperacion> findByActivoTrueOrderByTipoOperacionAscOrdenAsc();
 
-    List<MotivoOperacion> findByTipoOperacionAndActivoTrueOrderById(TipoOperacion tipoOperacion);
+    List<MotivoOperacion> findByTipoOperacionAndActivoTrueOrderByOrdenAsc(TipoOperacion tipoOperacion);
 }

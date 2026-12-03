@@ -19,6 +19,7 @@ public record OperacionResponse(
         String numeroDocumento,
         String area,
         String receptor,
+        String tercero,
         String observaciones,
         String usuario,
         EstadoOperacion estado,
@@ -38,6 +39,7 @@ public record OperacionResponse(
                 o.getArea() == null ? null : o.getArea().getNombre(),
                 o.getReceptor() == null ? null
                         : o.getReceptor().getNombres() + " " + o.getReceptor().getApellidos(),
+                o.getTercero(),
                 o.getObservaciones(),
                 o.getUsuario().getNombreCompleto(),
                 o.getEstado(),

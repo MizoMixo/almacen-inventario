@@ -1,6 +1,7 @@
 package com.vcm.backend.strategy;
 
 import com.vcm.backend.dto.request.OperacionRequest;
+import com.vcm.backend.entity.MotivoOperacion;
 import com.vcm.backend.entity.Movimiento;
 import com.vcm.backend.enums.TipoMovimiento;
 import com.vcm.backend.enums.TipoOperacion;
@@ -17,8 +18,8 @@ public class IngresoStrategy implements OperacionStrategy {
     }
 
     @Override
-    public void validar(OperacionRequest request) {
-        // El ingreso no tiene reglas adicionales
+    public void validar(OperacionRequest request, MotivoOperacion motivo) {
+        // Sin reglas propias: lo que exige cada motivo lo valida ValidadorMotivo
     }
 
     @Override

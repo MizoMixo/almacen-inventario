@@ -3,6 +3,10 @@ package com.vcm.backend.service.impl;
 import com.vcm.backend.dto.request.OperacionRequest;
 import com.vcm.backend.dto.response.OperacionResponse;
 import com.vcm.backend.entity.*;
+import com.vcm.backend.enums.EstadoOperacion;
+import com.vcm.backend.enums.Rol;
+import com.vcm.backend.enums.TipoMovimiento;
+import com.vcm.backend.enums.TipoOperacion;
 import com.vcm.backend.exception.RecursoNoEncontradoException;
 import com.vcm.backend.exception.ReglaNegocioException;
 import com.vcm.backend.repository.*;
@@ -10,22 +14,19 @@ import com.vcm.backend.service.OperacionService;
 import com.vcm.backend.strategy.ContextoOperacion;
 import com.vcm.backend.strategy.OperacionStrategy;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-
-import com.vcm.backend.enums.EstadoOperacion;
-import com.vcm.backend.enums.TipoMovimiento;
-import com.vcm.backend.enums.TipoOperacion;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Sort;
-import java.math.BigDecimal;
-import java.time.LocalDate;
 
 @Service
 @RequiredArgsConstructor
@@ -36,11 +37,13 @@ public class OperacionServiceImpl implements OperacionService {
     private final SecuenciaOperacionRepository secuenciaRepo;
     private final MotivoOperacionRepository motivoRepo;
     private final TipoDocumentoRepository tipoDocumentoRepo;
+    private final CausaDiferenciaRepository causaRepo;
     private final AlmacenRepository almacenRepo;
     private final AreaRepository areaRepo;
     private final PersonalRepository personalRepo;
     private final MaterialRepository materialRepo;
     private final UsuarioRepository usuarioRepo;
+    private final ValidadorMotivo validadorMotivo;
     private final List<OperacionStrategy> estrategias;   // Spring inyecta todas las estrategias
 
     @Override
@@ -52,18 +55,13 @@ public class OperacionServiceImpl implements OperacionService {
                 .orElseThrow(() -> new ReglaNegocioException(
                         "El registro de operaciones de tipo " + r.tipo() + " aún no está disponible"));
 
-        estrategia.validar(r);
-        // RF12: fuera de los ajustes (donde 0 es un conteo válido) la cantidad debe ser mayor que cero
-        if (r.tipo() != TipoOperacion.AJUSTE) {
-            for (OperacionRequest.ItemRequest item : r.items()) {
-                if (item.cantidad().signum() <= 0) {
-                    throw new ReglaNegocioException("La cantidad debe ser mayor que cero");
-                }
-            }
-        }
-
         Usuario usuario = usuarioRepo.findByUsername(username)
                 .orElseThrow(() -> new RecursoNoEncontradoException("Usuario no encontrado: " + username));
+
+        // Un ajuste modifica el stock sin que entre ni salga nada: solo lo autoriza el administrador
+        if (r.tipo() == TipoOperacion.AJUSTE && usuario.getRol() != Rol.ADMINISTRADOR) {
+            throw new AccessDeniedException("Solo el administrador puede registrar ajustes de inventario");
+        }
 
         MotivoOperacion motivo = motivoRepo.findById(r.motivoId())
                 .orElseThrow(() -> new RecursoNoEncontradoException("Motivo no encontrado: " + r.motivoId()));
@@ -72,20 +70,22 @@ public class OperacionServiceImpl implements OperacionService {
                     + "' no corresponde a una operación de tipo " + r.tipo());
         }
 
-        // Documento obligatorio (en los ajustes ese campo guarda el acta, y se valida aparte)
-        TipoDocumento tipoDocumento = null;
-        if (r.tipo() != com.vcm.backend.enums.TipoOperacion.AJUSTE) {
-            if (r.tipoDocumentoId() == null) {
-                throw new ReglaNegocioException("El tipo de documento es obligatorio");
+        TipoDocumento tipoDocumento = r.tipoDocumentoId() == null ? null
+                : tipoDocumentoRepo.findById(r.tipoDocumentoId())
+                .orElseThrow(() -> new RecursoNoEncontradoException(
+                        "Tipo de documento no encontrado: " + r.tipoDocumentoId()));
+
+        // Reglas comunes (según el motivo) y reglas propias del tipo de operación
+        validadorMotivo.validar(r, motivo, tipoDocumento);
+        estrategia.validar(r, motivo);
+
+        // RF12: fuera de los ajustes (donde 0 es un conteo válido) la cantidad debe ser mayor que cero
+        if (r.tipo() != TipoOperacion.AJUSTE) {
+            for (OperacionRequest.ItemRequest item : r.items()) {
+                if (item.cantidad().signum() <= 0) {
+                    throw new ReglaNegocioException("La cantidad debe ser mayor que cero");
+                }
             }
-            if (r.numeroDocumento() == null || r.numeroDocumento().isBlank()) {
-                throw new ReglaNegocioException("El número de documento es obligatorio");
-            }
-        }
-        if (r.tipoDocumentoId() != null) {
-            tipoDocumento = tipoDocumentoRepo.findById(r.tipoDocumentoId())
-                    .orElseThrow(() -> new RecursoNoEncontradoException(
-                            "Tipo de documento no encontrado: " + r.tipoDocumentoId()));
         }
 
         // Almacenes usados: el de la operación, el destino y el de cada ítem (cada uno se busca una sola vez)
@@ -119,8 +119,22 @@ public class OperacionServiceImpl implements OperacionService {
             materiales.put(material.getId(), material);
         }
 
+        // Causas de diferencia usadas en los ítems (solo ajustes): existen y están activas
+        Map<Long, CausaDiferencia> causas = new LinkedHashMap<>();
+        for (OperacionRequest.ItemRequest item : r.items()) {
+            if (item.causaId() != null && !causas.containsKey(item.causaId())) {
+                CausaDiferencia causa = causaRepo.findById(item.causaId())
+                        .orElseThrow(() -> new RecursoNoEncontradoException(
+                                "Causa de diferencia no encontrada: " + item.causaId()));
+                if (!causa.isActivo()) {
+                    throw new ReglaNegocioException("La causa '" + causa.getNombre() + "' está desactivada");
+                }
+                causas.put(causa.getId(), causa);
+            }
+        }
+
         List<Movimiento> movimientos = estrategia.generarMovimientos(
-                r, new ContextoOperacion(almacen, destino, materiales, almacenes));
+                r, new ContextoOperacion(almacen, destino, materiales, almacenes, motivo, causas));
 
         // Numeración propia por tipo: la fila se bloquea hasta que termine la transacción
         SecuenciaOperacion secuencia = secuenciaRepo.bloquearPorTipo(r.tipo())
@@ -137,6 +151,7 @@ public class OperacionServiceImpl implements OperacionService {
         operacion.setNumeroDocumento(limpiar(r.numeroDocumento(), true));
         operacion.setArea(area);
         operacion.setReceptor(receptor);
+        operacion.setTercero(limpiar(r.tercero(), false));
         operacion.setObservaciones(limpiar(r.observaciones(), false));
         operacion.setUsuario(usuario);
         movimientos.forEach(operacion::agregarMovimiento);

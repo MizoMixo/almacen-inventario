@@ -31,10 +31,13 @@ public record OperacionRequest(
 
         Long almacenId,   // almacén de la operación (transferencias y ajustes); en ingresos y salidas es el valor por defecto de cada ítem
 
-        Long almacenDestinoId,   // solo para transferencias (se usará más adelante)
+        Long almacenDestinoId,   // solo para transferencias
 
         Long areaId,
         Long receptorId,
+
+        @Size(max = 150, message = "El tercero admite hasta 150 caracteres")
+        String tercero,   // proveedor, donante o entidad, según el motivo
 
         @Size(max = 300, message = "Las observaciones admiten hasta 300 caracteres")
         String observaciones,
@@ -54,7 +57,9 @@ public record OperacionRequest(
                 BigDecimal cantidad,
 
                 @Size(max = 100, message = "La nota admite hasta 100 caracteres")
-                String nota
+                String nota,
+
+                Long causaId   // solo ajustes: causa de la diferencia (según el motivo)
         ) {
         }
 }

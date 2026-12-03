@@ -1,5 +1,6 @@
 package com.vcm.backend.service.impl;
 
+import com.vcm.backend.dto.response.CausaDiferenciaResponse;
 import com.vcm.backend.dto.response.ItemCatalogoResponse;
 import com.vcm.backend.dto.response.MotivoResponse;
 import com.vcm.backend.dto.response.PersonalResponse;
@@ -24,6 +25,7 @@ public class CatalogoServiceImpl implements CatalogoService {
     private final TipoDocumentoRepository tipoDocumentoRepo;
     private final PersonalRepository personalRepo;
     private final MotivoOperacionRepository motivoRepo;
+    private final CausaDiferenciaRepository causaRepo;
 
     @Override
     public List<ItemCatalogoResponse> almacenes() {
@@ -51,10 +53,14 @@ public class CatalogoServiceImpl implements CatalogoService {
     @Override
     public List<MotivoResponse> motivos(TipoOperacion tipo) {
         List<MotivoOperacion> motivos = (tipo == null)
-                ? motivoRepo.findByActivoTrueOrderById()
-                : motivoRepo.findByTipoOperacionAndActivoTrueOrderById(tipo);
-        return motivos.stream()
-                .map(m -> new MotivoResponse(m.getId(), m.getNombre(), m.getTipoOperacion())).toList();
+                ? motivoRepo.findByActivoTrueOrderByTipoOperacionAscOrdenAsc()
+                : motivoRepo.findByTipoOperacionAndActivoTrueOrderByOrdenAsc(tipo);
+        return motivos.stream().map(MotivoResponse::de).toList();
+    }
+
+    @Override
+    public List<CausaDiferenciaResponse> causasDiferencia() {
+        return causaRepo.findByActivoTrueOrderById().stream().map(CausaDiferenciaResponse::de).toList();
     }
 
     private PersonalResponse aRespuesta(Personal p) {
