@@ -16,6 +16,7 @@ interface OperacionApi {
   numeroDocumento: string | null;
   area: string | null;
   receptor: string | null;
+  tercero: string | null;
   observaciones: string | null;
   usuario: string;
   estado: 'ACTIVA' | 'ANULADA';
@@ -43,6 +44,7 @@ function aOperacion(o: OperacionApi): Operacion {
     observaciones: o.observaciones ?? '',
     area: o.area ?? undefined,
     receptor: o.receptor ?? undefined,
+    tercero: o.tercero ?? undefined,
     movimientos: o.movimientos.map((m) => ({
       codigo: m.codigo,
       material: m.material,

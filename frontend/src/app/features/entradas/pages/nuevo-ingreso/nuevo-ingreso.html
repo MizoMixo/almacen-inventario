@@ -29,7 +29,11 @@
 
       <div class="md:col-span-2">
         <label class="block text-xs font-semibold mb-1">Motivo de ingreso *</label>
-        <select [(ngModel)]="motivo" [class]="clase(er.motivo)">
+        <select
+          [ngModel]="motivo"
+          (ngModelChange)="cambiarMotivo($event)"
+          [class]="clase(er.motivo)"
+        >
           <option value="">Seleccionar motivo</option>
           @for (m of motivos; track m) {
             <option [value]="m">{{ m }}</option>
@@ -40,17 +44,25 @@
         }
       </div>
 
-      <!-- Fila 2: documento (tipo, número y serie) -->
+      <!-- Fila 2: documento (tipo, número y serie). Los tipos dependen del motivo -->
       <div>
         <label class="block text-xs font-semibold mb-1">Tipo de documento *</label>
-        <select [(ngModel)]="tipoDocumento" [class]="clase(er.tipoDocumento)">
-          <option value="">Seleccionar tipo</option>
+        <select
+          [ngModel]="tipoDocumento"
+          (ngModelChange)="elegirDocumento($event)"
+          [disabled]="!motivo"
+          [class]="clase(er.tipoDocumento) + ' disabled:bg-slate-100 disabled:text-slate-400'"
+        >
+          <option value="">{{ motivo ? 'Seleccionar tipo' : 'Primero elige el motivo' }}</option>
           @for (t of tiposDocumento; track t) {
             <option [value]="t">{{ t }}</option>
           }
         </select>
         @if (er.tipoDocumento) {
           <p class="mt-1 text-xs text-red-600">{{ er.tipoDocumento }}</p>
+        }
+        @if (avisoDocumento()) {
+          <p class="mt-1 text-xs text-amber-600">{{ avisoDocumento() }}</p>
         }
       </div>
 
@@ -89,19 +101,63 @@
         }
       </div>
 
-      <!-- Observaciones -->
+      <!-- Fila 3 (según el motivo): proveedor, donante o entidad -->
+      @if (regla()?.requiereTercero) {
+        <div class="md:col-span-3">
+          <label class="block text-xs font-semibold mb-1">{{ etiquetaTercero() }} *</label>
+          <input
+            type="text"
+            [(ngModel)]="tercero"
+            maxlength="150"
+            placeholder="Nombre o razón social"
+            autocomplete="off"
+            [class]="clase(er.tercero)"
+          />
+          @if (er.tercero) {
+            <p class="mt-1 text-xs text-red-600">{{ er.tercero }}</p>
+          }
+        </div>
+      }
+
+      <!-- Fila 3 (según el motivo): área que devuelve el material -->
+      @if (regla()?.requiereArea) {
+        <div class="md:col-span-3">
+          <label class="block text-xs font-semibold mb-1">Área que devuelve el material *</label>
+          <select [(ngModel)]="area" [class]="clase(er.area)">
+            <option value="">Seleccionar área</option>
+            @for (a of areas; track a) {
+              <option [value]="a">{{ a }}</option>
+            }
+          </select>
+          @if (er.area) {
+            <p class="mt-1 text-xs text-red-600">{{ er.area }}</p>
+          }
+        </div>
+      }
+
+      <!-- Observaciones: el texto de ayuda y si es obligatorio dependen del motivo -->
       <div class="md:col-span-3">
         <div class="flex items-center justify-between mb-1">
-          <label class="block text-xs font-semibold">Observaciones</label>
+          <label class="block text-xs font-semibold">
+            Observaciones
+            @if (regla()?.requiereObservaciones) {
+              *
+            } @else {
+              <span class="font-normal text-slate-400">(opcional)</span>
+            }
+          </label>
           <span class="text-[11px] font-mono text-slate-400">{{ observaciones.length }} / 300</span>
         </div>
         <textarea
           [(ngModel)]="observaciones"
           rows="3"
           maxlength="300"
-          placeholder="Información adicional (opcional)"
-          class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+          [placeholder]="placeholderObservaciones()"
+          [class]="clase(er.observaciones)"
         ></textarea>
+        @if (er.observaciones) {
+          <p class="mt-1 text-xs text-red-600">{{ er.observaciones }}</p>
+        }
       </div>
     </div>
   </section>

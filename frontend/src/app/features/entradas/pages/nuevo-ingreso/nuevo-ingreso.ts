@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { LucidePlus, LucideTrash } from '@lucide/angular';
-import { Material } from '@shared/models/inventario';
+import { Material, MotivoRegla } from '@shared/models/inventario';
 import { Catalogos } from '@shared/services/catalogos';
 import { Operaciones } from '@shared/services/operaciones';
 import { BuscadorMateriales } from '@shared/components/buscador-materiales/buscador-materiales';
@@ -49,9 +49,18 @@ export class NuevoIngreso {
 
   // Catálogos (vienen del servicio)
   motivos = this.catalogos.motivosIngreso;
-  tiposDocumento = this.catalogos.tiposDocumentoIngreso;
+  areas = this.catalogos.areas;
   almacenes = this.catalogos.almacenes;
   materiales = this.catalogos.materiales;
+
+  // Reglas del motivo elegido y documentos que admite (cambian al elegir el motivo)
+  regla = signal<MotivoRegla | null>(null);
+  tiposDocumento: string[] = [];
+  avisoDocumento = signal('');
+  etiquetaTercero = computed(() => this.regla()?.etiquetaTercero ?? '');
+  placeholderObservaciones = computed(
+    () => this.regla()?.ayudaObservaciones ?? 'Información adicional (opcional)',
+  );
 
   // Datos del ingreso (la fecha empieza con la de hoy)
   fecha = hoyISO();
@@ -59,6 +68,8 @@ export class NuevoIngreso {
   tipoDocumento = '';
   numeroDocumento = '';
   serie = '';
+  tercero = '';
+  area = '';
   observaciones = '';
 
   // "" = Libre: no rellena el almacén de las filas
@@ -97,12 +108,53 @@ export class NuevoIngreso {
     });
   }
 
+  // ---------- Motivo y documento ----------
+  // Al elegir el motivo se filtran los documentos permitidos y se muestran u ocultan los campos que exige
+  cambiarMotivo(nombre: string) {
+    this.motivo = nombre;
+    const r = nombre ? this.catalogos.reglasDe('INGRESO', nombre) : null;
+    this.regla.set(r);
+    this.tiposDocumento = r ? r.documentosPermitidos.map((d) => d.nombre) : [];
+
+    // Si el documento elegido ya no corresponde al nuevo motivo, se limpia (y se avisa)
+    if (!this.tiposDocumento.includes(this.tipoDocumento)) {
+      const habiaDocumento = !!this.tipoDocumento;
+      this.tipoDocumento = this.tiposDocumento.length === 1 ? this.tiposDocumento[0] : '';
+      this.avisoDocumento.set(
+        habiaDocumento && !this.tipoDocumento
+          ? 'Se limpió el tipo de documento porque no corresponde a este motivo.'
+          : '',
+      );
+    }
+
+    if (!r?.requiereTercero) this.tercero = '';
+    if (!r?.requiereArea) this.area = '';
+  }
+
+  elegirDocumento(nombre: string) {
+    this.tipoDocumento = nombre;
+    this.avisoDocumento.set('');
+  }
+
   // ---------- Validaciones ----------
   vMotivo() {
     return this.motivo ? '' : 'Selecciona un motivo.';
   }
   vTipoDocumento() {
     return this.tipoDocumento ? '' : 'Selecciona el tipo de documento.';
+  }
+  vTercero() {
+    const r = this.regla();
+    if (!r?.requiereTercero || this.tercero.trim()) return '';
+    return `Indica ${(r.etiquetaTercero ?? 'el dato').toLowerCase()}.`;
+  }
+  vArea() {
+    return this.regla()?.requiereArea && !this.area ? 'Selecciona el área.' : '';
+  }
+  vObservaciones() {
+    return this.regla()?.requiereObservaciones && !this.observaciones.trim()
+      ? 'Las observaciones son obligatorias para este motivo.'
+      : '';
   }
   vAlmacen(l: Linea) {
     return l.almacen ? '' : 'Elige almacén';
@@ -128,6 +180,9 @@ export class NuevoIngreso {
       tipoDocumento: this.e(this.vTipoDocumento()),
       serie: this.e(errorSerie(this.serie)),
       numero: this.e(errorNumero(this.numeroDocumento)),
+      tercero: this.e(this.vTercero()),
+      area: this.e(this.vArea()),
+      observaciones: this.e(this.vObservaciones()),
       lineas: this.e(this.lineas().length === 0 ? 'Agrega al menos un material.' : ''),
     };
   }
@@ -140,6 +195,9 @@ export class NuevoIngreso {
       !this.vTipoDocumento() &&
       !errorSerie(this.serie) &&
       !errorNumero(this.numeroDocumento) &&
+      !this.vTercero() &&
+      !this.vArea() &&
+      !this.vObservaciones() &&
       lineas.length > 0 &&
       lineas.every((l) => !this.vAlmacen(l) && !this.vCantidad(l))
     );
@@ -153,6 +211,9 @@ export class NuevoIngreso {
     if (this.vTipoDocumento()) faltan.push('Tipo de documento');
     if (errorNumero(this.numeroDocumento)) faltan.push('N.º de documento');
     if (errorSerie(this.serie)) faltan.push('Serie válida');
+    if (this.vTercero()) faltan.push(this.etiquetaTercero());
+    if (this.vArea()) faltan.push('Área');
+    if (this.vObservaciones()) faltan.push('Observaciones');
 
     const lineas = this.lineas();
     if (lineas.length === 0) {
@@ -235,6 +296,9 @@ export class NuevoIngreso {
     this.error.set('');
     this.enviando.set(true);
 
+    // Solo se envía lo que el motivo admite (el backend rechaza el resto)
+    const r = this.regla();
+
     this.operaciones
       .registrar({
         tipo: 'INGRESO',
@@ -243,6 +307,8 @@ export class NuevoIngreso {
         tipoDocumentoId: this.catalogos.idTipoDocumento(this.tipoDocumento),
         serie: this.serie.trim() || null,
         numeroDocumento: this.numeroDocumento.trim(),
+        areaId: r?.requiereArea ? this.catalogos.idArea(this.area) : null,
+        tercero: r?.requiereTercero ? this.tercero.trim() : null,
         observaciones: this.observaciones.trim() || null,
         items: this.lineas().map((l) => ({
           materialId: l.material.id,
@@ -267,9 +333,14 @@ export class NuevoIngreso {
   nuevoIngreso() {
     this.fecha = hoyISO();
     this.motivo = '';
+    this.regla.set(null);
+    this.tiposDocumento = [];
+    this.avisoDocumento.set('');
     this.tipoDocumento = '';
     this.numeroDocumento = '';
     this.serie = '';
+    this.tercero = '';
+    this.area = '';
     this.observaciones = '';
     this.almacenGeneral = '';
     this.lineas.set([]);

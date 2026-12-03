@@ -2,7 +2,14 @@ import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { forkJoin, map, Observable } from 'rxjs';
 import { API_URL } from '@core/config/api';
-import { Material, StockCritico, StockPorAlmacen, TipoOperacion } from '@shared/models/inventario';
+import {
+  CausaDiferencia,
+  Material,
+  MotivoRegla,
+  StockCritico,
+  StockPorAlmacen,
+  TipoOperacion,
+} from '@shared/models/inventario';
 
 interface ItemApi {
   id: number;
@@ -11,11 +18,6 @@ interface ItemApi {
 interface PersonalApi {
   id: number;
   nombreCompleto: string;
-}
-interface MotivoApi {
-  id: number;
-  nombre: string;
-  tipoOperacion: TipoOperacion;
 }
 interface MaterialApi {
   id: number;
@@ -35,16 +37,10 @@ interface StockApi {
   almacenes: { almacenId: number; almacen: string; stock: number }[];
 }
 
-// Un solo catálogo de tipos de documento en la base; cada pantalla muestra solo los que le corresponden
-const DOC_INGRESO = [
-  'Factura',
-  'Boleta',
-  'Guía de remisión',
-  'Orden de compra',
-  'Acta de donación',
-];
-const DOC_SALIDA = ['Requerimiento', 'Guía de remisión', 'Acta de entrega', 'Vale de salida'];
-const DOC_TRANSFERENCIA = ['Guía de remisión', 'Guía interna', 'Acta de entrega'];
+// Pendiente de migrar: Salida y Transferencia aún filtran sus documentos por nombre.
+// Ingreso ya usa los documentos permitidos de cada motivo (vienen de la API).
+const DOC_SALIDA = ['Requerimiento', 'Guía de remisión', 'Vale de salida'];
+const DOC_TRANSFERENCIA = ['Guía de remisión', 'Guía interna'];
 
 // Los datos vienen de la API (se cargan una vez antes de mostrar el layout).
 // Las pantallas usan las mismas propiedades de siempre; los formularios convierten nombres a ids con idXxx().
@@ -66,9 +62,10 @@ export class Catalogos {
   motivosSalida: string[] = [];
   motivosTransferencia: string[] = [];
   tiposAjuste: string[] = [];
-  tipoAjusteGeneral = 'Inventario general trimestral';
+  tipoAjusteGeneral = 'Inventario general';
 
-  tiposDocumentoIngreso: string[] = [];
+  causas: CausaDiferencia[] = [];
+
   tiposDocumentoSalida: string[] = [];
   tiposDocumentoTransferencia: string[] = [];
 
@@ -76,7 +73,8 @@ export class Catalogos {
   private idsArea = new Map<string, number>();
   private idsReceptor = new Map<string, number>();
   private idsTipoDocumento = new Map<string, number>();
-  private idsMotivo = new Map<string, number>(); // clave "TIPO:nombre": "Donación" existe en ingreso y en salida
+  private idsMotivo = new Map<string, number>(); // clave "TIPO:nombre"
+  private reglas = new Map<string, MotivoRegla>(); // clave "TIPO:nombre"
 
   stockEn(almacen: string, codigo: string): number {
     return this.stock[almacen]?.[codigo] ?? 0;
@@ -98,13 +96,19 @@ export class Catalogos {
     return this.idsMotivo.get(`${tipo}:${nombre}`) ?? null;
   }
 
+  // Reglas del motivo (documentos permitidos, campos que exige...)
+  reglasDe(tipo: TipoOperacion, nombre: string): MotivoRegla | null {
+    return this.reglas.get(`${tipo}:${nombre}`) ?? null;
+  }
+
   cargar(): Observable<void> {
     return forkJoin({
       almacenes: this.http.get<ItemApi[]>(`${API_URL}/catalogos/almacenes`),
       areas: this.http.get<ItemApi[]>(`${API_URL}/catalogos/areas`),
       tiposDoc: this.http.get<ItemApi[]>(`${API_URL}/catalogos/tipos-documento`),
       personal: this.http.get<PersonalApi[]>(`${API_URL}/catalogos/personal`),
-      motivos: this.http.get<MotivoApi[]>(`${API_URL}/catalogos/motivos`),
+      motivos: this.http.get<MotivoRegla[]>(`${API_URL}/catalogos/motivos`),
+      causas: this.http.get<CausaDiferencia[]>(`${API_URL}/catalogos/causas-diferencia`),
       materiales: this.http.get<MaterialApi[]>(`${API_URL}/materiales`),
       stock: this.http.get<StockApi[]>(`${API_URL}/stock`),
     }).pipe(
@@ -120,17 +124,20 @@ export class Catalogos {
 
         const todosDoc = d.tiposDoc.map((t) => t.nombre);
         this.idsTipoDocumento = new Map(d.tiposDoc.map((t) => [t.nombre, t.id]));
-        this.tiposDocumentoIngreso = this.subconjunto(todosDoc, DOC_INGRESO);
         this.tiposDocumentoSalida = this.subconjunto(todosDoc, DOC_SALIDA);
         this.tiposDocumentoTransferencia = this.subconjunto(todosDoc, DOC_TRANSFERENCIA);
 
+        // La API ya entrega los motivos ordenados por tipo y por su orden
         this.idsMotivo = new Map(d.motivos.map((m) => [`${m.tipoOperacion}:${m.nombre}`, m.id]));
+        this.reglas = new Map(d.motivos.map((m) => [`${m.tipoOperacion}:${m.nombre}`, m]));
         const motivos = (tipo: TipoOperacion) =>
           d.motivos.filter((m) => m.tipoOperacion === tipo).map((m) => m.nombre);
         this.motivosIngreso = motivos('INGRESO');
         this.motivosSalida = motivos('SALIDA');
         this.motivosTransferencia = motivos('TRANSFERENCIA');
         this.tiposAjuste = motivos('AJUSTE');
+
+        this.causas = d.causas;
 
         this.materiales = d.materiales
           .filter((m) => m.activo)

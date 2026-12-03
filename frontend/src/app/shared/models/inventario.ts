@@ -12,6 +12,33 @@ export type StockPorAlmacen = Record<string, Record<string, number>>;
 export type TipoOperacion = 'INGRESO' | 'SALIDA' | 'TRANSFERENCIA' | 'AJUSTE';
 export type TipoMovimiento = 'AUMENTO' | 'DISMINUCION';
 
+// Motivo con sus reglas, tal como lo entrega GET /api/catalogos/motivos
+export interface MotivoRegla {
+  id: number;
+  nombre: string;
+  tipoOperacion: TipoOperacion;
+  orden: number;
+  requiereArea: boolean;
+  requiereReceptor: boolean;
+  requiereTercero: boolean;
+  etiquetaTercero: string | null;
+  requiereObservaciones: boolean;
+  ayudaObservaciones: string | null;
+  almacenOrigenFijoId: number | null;
+  almacenDestinoFijoId: number | null;
+  requiereCausa: boolean;
+  soloAumentos: boolean;
+  exigeTodosLosMateriales: boolean;
+  documentosPermitidos: { id: number; nombre: string }[];
+}
+
+// Causa de una diferencia de inventario (ajustes)
+export interface CausaDiferencia {
+  id: number;
+  nombre: string;
+  aplicaA: 'FALTANTE' | 'SOBRANTE' | 'AMBOS';
+}
+
 // Efecto de una operación sobre un material en un almacén
 export interface Movimiento {
   codigo: string;
@@ -35,6 +62,7 @@ export interface Operacion {
   observaciones: string;
   area?: string;
   receptor?: string;
+  tercero?: string; // proveedor, donante o entidad, según el motivo
   movimientos: Movimiento[];
 }
 
@@ -50,12 +78,14 @@ export interface PeticionOperacion {
   almacenDestinoId?: number | null;
   areaId?: number | null;
   receptorId?: number | null;
+  tercero?: string | null;
   observaciones: string | null;
   items: {
     materialId: number;
     almacenId?: number | null;
     cantidad: number;
     nota?: string | null;
+    causaId?: number | null;
   }[];
 }
 
