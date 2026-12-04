@@ -36,13 +36,9 @@ interface StockApi {
   estado: 'AGOTADO' | 'BAJO' | 'NORMAL';
   almacenes: { almacenId: number; almacen: string; stock: number }[];
 }
-
-// Pendiente de migrar: Transferencia aún filtra sus documentos por nombre.
-// Ingreso y Salida ya usan los documentos permitidos de cada motivo (vienen de la API).
-const DOC_TRANSFERENCIA = ['Guía de remisión', 'Guía interna'];
-
 // Los datos vienen de la API (se cargan una vez antes de mostrar el layout).
 // Las pantallas usan las mismas propiedades de siempre; los formularios convierten nombres a ids con idXxx().
+// Los documentos permitidos y las reglas de cada motivo vienen con el motivo (reglasDe).
 @Injectable({ providedIn: 'root' })
 export class Catalogos {
   private http = inject(HttpClient);
@@ -65,8 +61,6 @@ export class Catalogos {
 
   causas: CausaDiferencia[] = [];
 
-  tiposDocumentoTransferencia: string[] = [];
-
   private idsAlmacen = new Map<string, number>();
   private idsArea = new Map<string, number>();
   private idsReceptor = new Map<string, number>();
@@ -80,6 +74,14 @@ export class Catalogos {
 
   idAlmacen(nombre: string): number | null {
     return this.idsAlmacen.get(nombre) ?? null;
+  }
+  // Nombre de un almacén a partir de su id ('' si no existe)
+  nombreAlmacen(id: number | null): string {
+    if (id === null) return '';
+    for (const [nombre, valor] of this.idsAlmacen) {
+      if (valor === id) return nombre;
+    }
+    return '';
   }
   idArea(nombre: string): number | null {
     return this.idsArea.get(nombre) ?? null;
@@ -120,9 +122,7 @@ export class Catalogos {
         this.receptores = d.personal.map((p) => p.nombreCompleto);
         this.idsReceptor = new Map(d.personal.map((p) => [p.nombreCompleto, p.id]));
 
-        const todosDoc = d.tiposDoc.map((t) => t.nombre);
         this.idsTipoDocumento = new Map(d.tiposDoc.map((t) => [t.nombre, t.id]));
-        this.tiposDocumentoTransferencia = this.subconjunto(todosDoc, DOC_TRANSFERENCIA);
 
         // La API ya entrega los motivos ordenados por tipo y por su orden
         this.idsMotivo = new Map(d.motivos.map((m) => [`${m.tipoOperacion}:${m.nombre}`, m.id]));
@@ -196,11 +196,5 @@ export class Catalogos {
       bajo: filas.filter((f) => f.estado === 'BAJO').length,
       agotado: filas.filter((f) => f.estado === 'AGOTADO').length,
     };
-  }
-
-  // Si ningún nombre coincide con la base, muestra todos en lugar de dejar la lista vacía
-  private subconjunto(todos: string[], permitidos: string[]): string[] {
-    const lista = permitidos.filter((n) => todos.includes(n));
-    return lista.length > 0 ? lista : todos;
   }
 }

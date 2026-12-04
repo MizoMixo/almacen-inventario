@@ -2,7 +2,7 @@
 
 <app-encabezado-formulario
   titulo="Nueva transferencia"
-  subtitulo="Selecciona los almacenes de origen y destino y agrega los materiales a trasladar."
+  subtitulo="Elige el motivo, los almacenes de origen y destino y agrega los materiales a trasladar."
   etiquetaGuardado="Guardada · Solo lectura"
   rutaVolver="/transferencias"
   [correlativo]="guardado() ? '' : etiquetaCorrelativo()"
@@ -20,6 +20,7 @@
     <h2 class="text-lg font-bold text-[#16304f] mb-4">Datos de la transferencia</h2>
 
     <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <!-- Fila 1: fecha y motivo -->
       <div>
         <label class="block text-xs font-semibold mb-1">Fecha de transferencia *</label>
         <input type="date" [(ngModel)]="fecha" [max]="hoy" [class]="clase(er.fecha)" />
@@ -28,16 +29,40 @@
         }
       </div>
 
+      <div class="md:col-span-2">
+        <label class="block text-xs font-semibold mb-1">Motivo de traslado *</label>
+        <select
+          [ngModel]="motivo"
+          (ngModelChange)="cambiarMotivo($event)"
+          [class]="clase(er.motivo)"
+        >
+          <option value="">Seleccionar motivo</option>
+          @for (m of motivos; track m) {
+            <option [value]="m">{{ m }}</option>
+          }
+        </select>
+        @if (er.motivo) {
+          <p class="mt-1 text-xs text-red-600">{{ er.motivo }}</p>
+        }
+      </div>
+
+      <!-- Fila 2: origen, destino y documento. Uno de los almacenes puede quedar fijo según el motivo -->
       <div>
-        <label class="block text-xs font-semibold mb-1">Almacén de origen *</label>
+        <label class="block text-xs font-semibold mb-1">
+          Almacén de origen *
+          @if (origenFijo()) {
+            <span class="font-normal text-slate-400">(según el motivo)</span>
+          }
+        </label>
         <select
           [ngModel]="origen()"
           (ngModelChange)="cambiarOrigen($event)"
-          [class]="clase(er.origen)"
+          [disabled]="!!origenFijo()"
+          [class]="clase(er.origen) + ' disabled:bg-slate-100 disabled:text-slate-600'"
         >
           <option value="">Seleccionar almacén origen</option>
           @for (a of almacenes; track a) {
-            <option [value]="a">{{ a }}</option>
+            <option [value]="a" [disabled]="a === destino">{{ a }}</option>
           }
         </select>
         @if (er.origen) {
@@ -46,8 +71,17 @@
       </div>
 
       <div>
-        <label class="block text-xs font-semibold mb-1">Almacén de destino *</label>
-        <select [(ngModel)]="destino" [class]="clase(er.destino)">
+        <label class="block text-xs font-semibold mb-1">
+          Almacén de destino *
+          @if (destinoFijo()) {
+            <span class="font-normal text-slate-400">(según el motivo)</span>
+          }
+        </label>
+        <select
+          [(ngModel)]="destino"
+          [disabled]="!!destinoFijo()"
+          [class]="clase(er.destino) + ' disabled:bg-slate-100 disabled:text-slate-600'"
+        >
           <option value="">Seleccionar almacén destino</option>
           @for (a of almacenes; track a) {
             <option [value]="a" [disabled]="a === origen()">{{ a }}</option>
@@ -59,22 +93,14 @@
       </div>
 
       <div>
-        <label class="block text-xs font-semibold mb-1">Motivo de traslado *</label>
-        <select [(ngModel)]="motivo" [class]="clase(er.motivo)">
-          <option value="">Seleccionar motivo</option>
-          @for (m of motivos; track m) {
-            <option [value]="m">{{ m }}</option>
-          }
-        </select>
-        @if (er.motivo) {
-          <p class="mt-1 text-xs text-red-600">{{ er.motivo }}</p>
-        }
-      </div>
-
-      <div>
         <label class="block text-xs font-semibold mb-1">Documento de respaldo *</label>
-        <select [(ngModel)]="tipoDocumento" [class]="clase(er.tipoDocumento)">
-          <option value="">Seleccionar tipo</option>
+        <select
+          [ngModel]="tipoDocumento"
+          (ngModelChange)="elegirDocumento($event)"
+          [disabled]="!motivo"
+          [class]="clase(er.tipoDocumento) + ' disabled:bg-slate-100 disabled:text-slate-400'"
+        >
+          <option value="">{{ motivo ? 'Seleccionar tipo' : 'Primero elige el motivo' }}</option>
           @for (t of tiposDocumento; track t) {
             <option [value]="t">{{ t }}</option>
           }
@@ -82,8 +108,12 @@
         @if (er.tipoDocumento) {
           <p class="mt-1 text-xs text-red-600">{{ er.tipoDocumento }}</p>
         }
+        @if (avisoDocumento()) {
+          <p class="mt-1 text-xs text-amber-600">{{ avisoDocumento() }}</p>
+        }
       </div>
 
+      <!-- Fila 3: número de documento y aviso de la dirección que permite el motivo -->
       <div>
         <label class="block text-xs font-semibold mb-1">N.º de documento *</label>
         <input
@@ -101,18 +131,33 @@
         }
       </div>
 
+      @if (notaDireccion()) {
+        <p class="md:col-span-2 self-end text-xs text-sky-700 pb-2">{{ notaDireccion() }}</p>
+      }
+
+      <!-- Observaciones: el texto de ayuda y si es obligatorio dependen del motivo -->
       <div class="md:col-span-3">
         <div class="flex items-center justify-between mb-1">
-          <label class="block text-xs font-semibold">Observaciones</label>
+          <label class="block text-xs font-semibold">
+            Observaciones
+            @if (regla()?.requiereObservaciones) {
+              *
+            } @else {
+              <span class="font-normal text-slate-400">(opcional)</span>
+            }
+          </label>
           <span class="text-[11px] font-mono text-slate-400">{{ observaciones.length }} / 300</span>
         </div>
         <textarea
           [(ngModel)]="observaciones"
           rows="3"
           maxlength="300"
-          placeholder="Información adicional del traslado, responsable o transporte (opcional)"
-          class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+          [placeholder]="placeholderObservaciones()"
+          [class]="clase(er.observaciones)"
         ></textarea>
+        @if (er.observaciones) {
+          <p class="mt-1 text-xs text-red-600">{{ er.observaciones }}</p>
+        }
       </div>
     </div>
   </section>

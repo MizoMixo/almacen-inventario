@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { LucidePlus, LucideTrash } from '@lucide/angular';
-import { Material } from '@shared/models/inventario';
+import { Material, MotivoRegla } from '@shared/models/inventario';
 import { Catalogos } from '@shared/services/catalogos';
 import { Operaciones } from '@shared/services/operaciones';
 import { BuscadorMateriales } from '@shared/components/buscador-materiales/buscador-materiales';
@@ -48,13 +48,33 @@ export class NuevaTransferencia {
   // Catálogos (vienen del servicio)
   almacenes = this.catalogos.almacenes;
   motivos = this.catalogos.motivosTransferencia;
-  tiposDocumento = this.catalogos.tiposDocumentoTransferencia;
   materiales = this.catalogos.materiales;
+
+  // Reglas del motivo elegido y documentos que admite (cambian al elegir el motivo)
+  regla = signal<MotivoRegla | null>(null);
+  tiposDocumento: string[] = [];
+  avisoDocumento = signal('');
+  // Almacén que el motivo fija como origen o destino ('' = libre)
+  origenFijo = computed(() =>
+    this.catalogos.nombreAlmacen(this.regla()?.almacenOrigenFijoId ?? null),
+  );
+  destinoFijo = computed(() =>
+    this.catalogos.nombreAlmacen(this.regla()?.almacenDestinoFijoId ?? null),
+  );
+  notaDireccion = computed(() => {
+    if (this.origenFijo()) return `Este motivo solo permite transferir desde ${this.origenFijo()}.`;
+    if (this.destinoFijo())
+      return `Este motivo solo permite transferir hacia ${this.destinoFijo()}.`;
+    return '';
+  });
+  placeholderObservaciones = computed(
+    () => this.regla()?.ayudaObservaciones ?? 'Información adicional del traslado (opcional)',
+  );
 
   // Datos de la transferencia (la fecha empieza con la de hoy)
   fecha = hoyISO();
+  motivo = '';
   destino = '';
-  motivo = this.motivos[0];
   tipoDocumento = '';
   numeroDocumento = '';
   observaciones = '';
@@ -102,6 +122,42 @@ export class NuevaTransferencia {
   // Texto gris del buscador: muestra el stock en el origen
   detalleStock = (m: Material) => `${m.codigo} · Stock: ${this.stockEn(m.codigo)} ${m.unidad}`;
 
+  // ---------- Motivo, documento y dirección ----------
+  // Al elegir el motivo se filtran los documentos permitidos y se fija el almacén que el motivo exige
+  cambiarMotivo(nombre: string) {
+    this.motivo = nombre;
+    const r = nombre ? this.catalogos.reglasDe('TRANSFERENCIA', nombre) : null;
+    this.regla.set(r);
+    this.tiposDocumento = r ? r.documentosPermitidos.map((d) => d.nombre) : [];
+
+    // Si el documento elegido ya no corresponde al nuevo motivo, se limpia (y se avisa)
+    if (!this.tiposDocumento.includes(this.tipoDocumento)) {
+      const habiaDocumento = !!this.tipoDocumento;
+      this.tipoDocumento = this.tiposDocumento.length === 1 ? this.tiposDocumento[0] : '';
+      this.avisoDocumento.set(
+        habiaDocumento && !this.tipoDocumento
+          ? 'Se limpió el tipo de documento porque no corresponde a este motivo.'
+          : '',
+      );
+    }
+
+    // Almacén fijo según el motivo (si cambia el origen, se vacían las filas porque cambia el stock)
+    const origenFijo = this.origenFijo();
+    if (origenFijo && this.origen() !== origenFijo) {
+      this.cambiarOrigen(origenFijo);
+    }
+    const destinoFijo = this.destinoFijo();
+    if (destinoFijo) {
+      this.destino = destinoFijo;
+      if (this.origen() === destinoFijo) this.cambiarOrigen('');
+    }
+  }
+
+  elegirDocumento(nombre: string) {
+    this.tipoDocumento = nombre;
+    this.avisoDocumento.set('');
+  }
+
   cambiarOrigen(valor: string) {
     this.origen.set(valor);
     if (this.destino === valor) this.destino = ''; // no puede ser el mismo almacén
@@ -123,6 +179,11 @@ export class NuevaTransferencia {
   vTipoDocumento() {
     return this.tipoDocumento ? '' : 'Selecciona el tipo de documento.';
   }
+  vObservaciones() {
+    return this.regla()?.requiereObservaciones && !this.observaciones.trim()
+      ? 'Las observaciones son obligatorias para este motivo.'
+      : '';
+  }
   vCantidad(l: Linea) {
     const c = l.cantidad;
     if (c === null || !(c > 0)) return 'Mayor que cero';
@@ -142,11 +203,12 @@ export class NuevaTransferencia {
   errores() {
     return {
       fecha: this.e(errorFecha(this.fecha)),
+      motivo: this.e(this.vMotivo()),
       origen: this.e(this.vOrigen()),
       destino: this.e(this.vDestino()),
-      motivo: this.e(this.vMotivo()),
       tipoDocumento: this.e(this.vTipoDocumento()),
       numero: this.e(errorNumero(this.numeroDocumento)),
+      observaciones: this.e(this.vObservaciones()),
       lineas: this.e(this.lineas().length === 0 ? 'Agrega al menos un material.' : ''),
     };
   }
@@ -155,11 +217,12 @@ export class NuevaTransferencia {
     const lineas = this.lineas();
     return (
       !errorFecha(this.fecha) &&
+      !this.vMotivo() &&
       !this.vOrigen() &&
       !this.vDestino() &&
-      !this.vMotivo() &&
       !this.vTipoDocumento() &&
       !errorNumero(this.numeroDocumento) &&
+      !this.vObservaciones() &&
       lineas.length > 0 &&
       lineas.every((l) => !this.vCantidad(l))
     );
@@ -169,11 +232,12 @@ export class NuevaTransferencia {
   avisoFaltantes(): string {
     const faltan: string[] = [];
     if (errorFecha(this.fecha)) faltan.push('Fecha');
+    if (this.vMotivo()) faltan.push('Motivo');
     if (this.vOrigen()) faltan.push('Almacén de origen');
     if (this.vDestino()) faltan.push('Almacén de destino');
-    if (this.vMotivo()) faltan.push('Motivo');
     if (this.vTipoDocumento()) faltan.push('Documento de respaldo');
     if (errorNumero(this.numeroDocumento)) faltan.push('N.º de documento');
+    if (this.vObservaciones()) faltan.push('Observaciones');
 
     const lineas = this.lineas();
     if (lineas.length === 0) {
@@ -277,8 +341,11 @@ export class NuevaTransferencia {
 
   nuevaTransferencia() {
     this.fecha = hoyISO();
+    this.motivo = '';
+    this.regla.set(null);
+    this.tiposDocumento = [];
+    this.avisoDocumento.set('');
     this.destino = '';
-    this.motivo = this.motivos[0];
     this.tipoDocumento = '';
     this.numeroDocumento = '';
     this.observaciones = '';
