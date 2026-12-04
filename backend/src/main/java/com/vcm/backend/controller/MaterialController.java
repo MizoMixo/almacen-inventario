@@ -1,7 +1,9 @@
 package com.vcm.backend.controller;
 
 import com.vcm.backend.dto.request.MaterialRequest;
+import com.vcm.backend.dto.request.MinimosRequest;
 import com.vcm.backend.dto.response.MaterialResponse;
+import com.vcm.backend.dto.response.MinimosResponse;
 import com.vcm.backend.service.MaterialService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -11,7 +13,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.List;
 import org.springframework.security.access.prepost.PreAuthorize;
 
-@Tag(name = "Materiales", description = "Catálogo de materiales")
+@Tag(name = "Materiales", description = "Catálogo de materiales y sus stocks mínimos")
 @RestController
 @RequestMapping("/api/materiales")
 @RequiredArgsConstructor
@@ -47,5 +49,18 @@ public class MaterialController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void desactivar(@PathVariable Long id) {
         service.desactivar(id);
+    }
+
+    // Mínimo consolidado y mínimo de cada almacén
+    @GetMapping("/{id}/minimos")
+    public MinimosResponse minimos(@PathVariable Long id) {
+        return service.minimos(id);
+    }
+
+    // Reemplaza todos los mínimos del material. La suma de los de los almacenes no puede superar al consolidado
+    @PutMapping("/{id}/minimos")
+    @PreAuthorize("hasRole('ADMINISTRADOR')")
+    public MinimosResponse actualizarMinimos(@PathVariable Long id, @Valid @RequestBody MinimosRequest request) {
+        return service.actualizarMinimos(id, request);
     }
 }

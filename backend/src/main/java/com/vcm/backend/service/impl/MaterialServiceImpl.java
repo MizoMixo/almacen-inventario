@@ -1,23 +1,37 @@
 package com.vcm.backend.service.impl;
 
 import com.vcm.backend.dto.request.MaterialRequest;
+import com.vcm.backend.dto.request.MinimosRequest;
 import com.vcm.backend.dto.response.MaterialResponse;
+import com.vcm.backend.dto.response.MinimosResponse;
+import com.vcm.backend.entity.Almacen;
 import com.vcm.backend.entity.Material;
+import com.vcm.backend.entity.StockMinimoAlmacen;
 import com.vcm.backend.exception.ReglaNegocioException;
 import com.vcm.backend.exception.RecursoNoEncontradoException;
+import com.vcm.backend.repository.AlmacenRepository;
 import com.vcm.backend.repository.MaterialRepository;
+import com.vcm.backend.repository.StockMinimoAlmacenRepository;
 import com.vcm.backend.service.MaterialService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
 public class MaterialServiceImpl implements MaterialService {
 
     private final MaterialRepository repo;
+    private final AlmacenRepository almacenRepo;
+    private final StockMinimoAlmacenRepository minimoRepo;
 
     @Override
     @Transactional(readOnly = true)
@@ -52,6 +66,15 @@ public class MaterialServiceImpl implements MaterialService {
         if (repo.existsByCodigoAndIdNot(codigo, id)) {
             throw new ReglaNegocioException("Ya existe otro material con el código " + codigo);
         }
+
+        // El mínimo consolidado debe cubrir la suma de los mínimos de sus almacenes
+        BigDecimal suma = suma(minimosActuales(id));
+        if (r.stockMinimo().compareTo(suma) < 0) {
+            throw new ReglaNegocioException("El mínimo consolidado (" + texto(r.stockMinimo())
+                    + ") no puede ser menor que la suma de los mínimos por almacén (" + texto(suma)
+                    + "). Ajusta primero los mínimos por almacén");
+        }
+
         aplicar(m, r, codigo);
         return MaterialResponse.de(m);
     }
@@ -61,6 +84,71 @@ public class MaterialServiceImpl implements MaterialService {
     @Transactional
     public void desactivar(Long id) {
         buscar(id).setActivo(false);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public MinimosResponse minimos(Long id) {
+        Material m = buscar(id);
+        return armarMinimos(m, minimosActuales(id));
+    }
+
+    // Reemplaza el mínimo consolidado y los mínimos por almacén. Un almacén con 0 (o ausente) queda sin mínimo
+    @Override
+    @Transactional
+    public MinimosResponse actualizarMinimos(Long id, MinimosRequest r) {
+        Material m = buscar(id);
+        if (!m.isActivo()) {
+            throw new ReglaNegocioException("El material " + m.getCodigo() + " está desactivado");
+        }
+
+        validarCantidad(m, r.stockMinimo(), "El mínimo consolidado");
+
+        Map<Long, BigDecimal> deseados = new LinkedHashMap<>();
+        Set<Long> vistos = new HashSet<>();
+        for (MinimosRequest.MinimoAlmacenRequest a : r.almacenes()) {
+            if (!vistos.add(a.almacenId())) {
+                throw new ReglaNegocioException("El almacén con id " + a.almacenId() + " está repetido");
+            }
+            Almacen almacen = almacenRepo.findById(a.almacenId()).orElseThrow(() ->
+                    new RecursoNoEncontradoException("Almacén no encontrado: " + a.almacenId()));
+            if (!almacen.isActivo()) {
+                throw new ReglaNegocioException("El almacén " + almacen.getNombre() + " está desactivado");
+            }
+            validarCantidad(m, a.stockMinimo(), "El mínimo de " + almacen.getNombre());
+            if (a.stockMinimo().signum() > 0) {
+                deseados.put(almacen.getId(), a.stockMinimo());
+            }
+        }
+
+        BigDecimal suma = suma(deseados);
+        if (suma.compareTo(r.stockMinimo()) > 0) {
+            throw new ReglaNegocioException("La suma de los mínimos por almacén (" + texto(suma)
+                    + ") supera el mínimo consolidado (" + texto(r.stockMinimo()) + ")");
+        }
+
+        m.setStockMinimo(r.stockMinimo());
+
+        // Se actualizan las filas existentes en vez de borrar y volver a crear (Hibernate hace los inserts antes que los deletes)
+        Map<Long, StockMinimoAlmacen> actuales = new HashMap<>();
+        for (StockMinimoAlmacen fila : minimoRepo.findByIdMaterialId(id)) {
+            actuales.put(fila.getId().getAlmacenId(), fila);
+        }
+        actuales.forEach((almacenId, fila) -> {
+            if (!deseados.containsKey(almacenId)) {
+                minimoRepo.delete(fila);
+            }
+        });
+        deseados.forEach((almacenId, valor) -> {
+            StockMinimoAlmacen fila = actuales.get(almacenId);
+            if (fila != null) {
+                fila.setStockMinimo(valor);
+            } else {
+                minimoRepo.save(new StockMinimoAlmacen(id, almacenId, valor));
+            }
+        });
+
+        return armarMinimos(m, deseados);
     }
 
     private Material buscar(Long id) {
@@ -76,5 +164,46 @@ public class MaterialServiceImpl implements MaterialService {
         if (r.permiteDecimales() != null) {
             m.setPermiteDecimales(r.permiteDecimales());
         }
+    }
+
+    // Mínimos por almacén del material: almacén -> mínimo
+    private Map<Long, BigDecimal> minimosActuales(Long materialId) {
+        Map<Long, BigDecimal> mapa = new HashMap<>();
+        for (StockMinimoAlmacen fila : minimoRepo.findByIdMaterialId(materialId)) {
+            mapa.put(fila.getId().getAlmacenId(), fila.getStockMinimo());
+        }
+        return mapa;
+    }
+
+    private BigDecimal suma(Map<Long, BigDecimal> minimos) {
+        return minimos.values().stream().reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    // Igual que las cantidades de las operaciones: enteras si el material no admite decimales y máximo 2 decimales
+    private void validarCantidad(Material m, BigDecimal valor, String campo) {
+        int decimales = Math.max(valor.stripTrailingZeros().scale(), 0);
+        if (decimales > 0 && !m.isPermiteDecimales()) {
+            throw new ReglaNegocioException(campo + " de " + m.getCodigo() + " (" + m.getUnidadMedida()
+                    + ") solo admite cantidades enteras");
+        }
+        if (decimales > 2) {
+            throw new ReglaNegocioException(campo + " de " + m.getCodigo() + " admite como máximo 2 decimales");
+        }
+    }
+
+    private MinimosResponse armarMinimos(Material m, Map<Long, BigDecimal> minimos) {
+        List<MinimosResponse.MinimoAlmacenResponse> almacenes = almacenRepo.findByActivoTrueOrderByNombre().stream()
+                .map(a -> new MinimosResponse.MinimoAlmacenResponse(
+                        a.getId(), a.getNombre(), minimos.getOrDefault(a.getId(), BigDecimal.ZERO)))
+                .toList();
+        BigDecimal suma = almacenes.stream()
+                .map(MinimosResponse.MinimoAlmacenResponse::stockMinimo)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        return new MinimosResponse(m.getId(), m.getCodigo(), m.getNombre(), m.getUnidadMedida(),
+                m.getStockMinimo(), suma, almacenes);
+    }
+
+    private String texto(BigDecimal valor) {
+        return valor.stripTrailingZeros().toPlainString();
     }
 }
