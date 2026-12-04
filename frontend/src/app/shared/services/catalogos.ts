@@ -37,9 +37,8 @@ interface StockApi {
   almacenes: { almacenId: number; almacen: string; stock: number }[];
 }
 
-// Pendiente de migrar: Salida y Transferencia aún filtran sus documentos por nombre.
-// Ingreso ya usa los documentos permitidos de cada motivo (vienen de la API).
-const DOC_SALIDA = ['Requerimiento', 'Guía de remisión', 'Vale de salida'];
+// Pendiente de migrar: Transferencia aún filtra sus documentos por nombre.
+// Ingreso y Salida ya usan los documentos permitidos de cada motivo (vienen de la API).
 const DOC_TRANSFERENCIA = ['Guía de remisión', 'Guía interna'];
 
 // Los datos vienen de la API (se cargan una vez antes de mostrar el layout).
@@ -66,7 +65,6 @@ export class Catalogos {
 
   causas: CausaDiferencia[] = [];
 
-  tiposDocumentoSalida: string[] = [];
   tiposDocumentoTransferencia: string[] = [];
 
   private idsAlmacen = new Map<string, number>();
@@ -124,7 +122,6 @@ export class Catalogos {
 
         const todosDoc = d.tiposDoc.map((t) => t.nombre);
         this.idsTipoDocumento = new Map(d.tiposDoc.map((t) => [t.nombre, t.id]));
-        this.tiposDocumentoSalida = this.subconjunto(todosDoc, DOC_SALIDA);
         this.tiposDocumentoTransferencia = this.subconjunto(todosDoc, DOC_TRANSFERENCIA);
 
         // La API ya entrega los motivos ordenados por tipo y por su orden
