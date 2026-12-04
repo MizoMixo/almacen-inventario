@@ -3,7 +3,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { LucideDownload, LucidePlus, LucideTrash } from '@lucide/angular';
-import { Material, MotivoRegla } from '@shared/models/inventario';
+import { CausaDiferencia, Material, MotivoRegla } from '@shared/models/inventario';
 import { Catalogos } from '@shared/services/catalogos';
 import { Operaciones } from '@shared/services/operaciones';
 import { BuscadorMateriales } from '@shared/components/buscador-materiales/buscador-materiales';
@@ -61,6 +61,7 @@ export class NuevoAjuste {
   causasSobrante = this.catalogos.causas
     .filter((c) => c.aplicaA !== 'FALTANTE')
     .map((c) => c.nombre);
+  causasTodas = this.catalogos.causas;
 
   // Reglas del motivo elegido y documentos que admite (cambian al elegir el motivo)
   regla = signal<MotivoRegla | null>(null);
@@ -94,6 +95,9 @@ export class NuevoAjuste {
   acta = '';
   observaciones = '';
 
+  // "" = Libre: herramienta rápida que rellena la causa de las filas con diferencia
+  causaGeneral = '';
+
   almacen = signal('');
   lineas = signal<Linea[]>([]);
   seleccionados = computed(() => this.lineas().map((l) => l.material.codigo));
@@ -113,6 +117,12 @@ export class NuevoAjuste {
 
   clase = claseCampo;
   claseLinea = claseCampoTabla;
+
+  // Celda de la tabla: en pantallas pequeñas cada fila se vuelve una tarjeta y la celda muestra su etiqueta
+  readonly celda =
+    'py-2 px-3 align-top max-md:flex max-md:items-start max-md:justify-between max-md:gap-3 max-md:px-0 max-md:py-1.5 ' +
+    'before:content-[attr(data-label)] before:shrink-0 before:text-xs before:font-semibold before:uppercase before:text-slate-500 md:before:hidden';
+
   get hoy() {
     return hoyISO();
   }
@@ -161,6 +171,7 @@ export class NuevoAjuste {
 
     // Si el nuevo motivo no pide causa, se descartan las ya elegidas
     if (!r?.requiereCausa) {
+      this.causaGeneral = '';
       for (const l of this.lineas()) l.causa = '';
     }
     // El inventario general parte de los materiales que tienen stock en el almacén
@@ -178,6 +189,55 @@ export class NuevoAjuste {
     this.almacen.set(valor);
     this.lineas.set([]); // el stock del sistema cambia, así que se vacía la tabla
     if (valor && this.regla()?.exigeTodosLosMateriales) this.cargarConStock();
+  }
+
+  // ---------- Causas ----------
+  // ¿La causa corresponde a esta diferencia? (faltante si es negativa, sobrante si es positiva)
+  private compatible(nombre: string, diferencia: number): boolean {
+    const c = this.catalogos.causas.find((x) => x.nombre === nombre);
+    if (!c) return false;
+    return c.aplicaA === 'AMBOS' || (c.aplicaA === 'FALTANTE' ? diferencia < 0 : diferencia > 0);
+  }
+
+  // Aclaración en el selector de la causa general
+  sufijoCausa(c: CausaDiferencia): string {
+    if (c.aplicaA === 'FALTANTE') return ' (solo faltantes)';
+    if (c.aplicaA === 'SOBRANTE') return ' (solo sobrantes)';
+    return '';
+  }
+
+  // Causa general: se aplica a las filas con diferencia a las que corresponde ("" = Libre no borra nada)
+  aplicarCausaGeneral(nombre: string) {
+    this.causaGeneral = nombre;
+    if (!nombre) return;
+    for (const l of this.lineas()) {
+      const d = this.diferencia(l);
+      if (d !== null && d !== 0 && this.compatible(nombre, d)) l.causa = nombre;
+    }
+  }
+
+  // Cambiar la causa de una fila a mano deja la causa general en "Libre"
+  cambiarCausaLinea(l: Linea, valor: string) {
+    l.causa = valor;
+    this.causaGeneral = '';
+  }
+
+  // Al cambiar el stock físico, una fila que gana una diferencia sin causa válida recibe la causa general
+  cambiarFisico(l: Linea, valor: number | null) {
+    l.fisico = valor;
+    if (!this.causaGeneral || !this.regla()?.requiereCausa) return;
+    const d = this.diferencia(l);
+    if (d === null || d === 0 || this.compatible(l.causa, d)) return;
+    if (this.compatible(this.causaGeneral, d)) l.causa = this.causaGeneral;
+  }
+
+  // Filas con diferencia a las que la causa general no corresponde (hay que elegir su causa a mano)
+  filasSinCausaGeneral(): number {
+    if (!this.causaGeneral) return 0;
+    return this.lineas().filter((l) => {
+      const d = this.diferencia(l);
+      return d !== null && d !== 0 && !this.compatible(this.causaGeneral, d);
+    }).length;
   }
 
   // ---------- Validaciones ----------
@@ -218,8 +278,7 @@ export class NuevoAjuste {
     if (!this.regla()?.requiereCausa) return '';
     const d = this.diferencia(l);
     if (d === null || d === 0) return '';
-    const opciones = d < 0 ? this.causasFaltante : this.causasSobrante;
-    return opciones.includes(l.causa) ? '' : 'Elige la causa';
+    return this.compatible(l.causa, d) ? '' : 'Elige la causa';
   }
 
   // Inventario general: materiales con stock en el almacén que aún no están en la tabla
@@ -450,6 +509,7 @@ export class NuevoAjuste {
     this.tipoDocumento = '';
     this.acta = '';
     this.observaciones = '';
+    this.causaGeneral = '';
     this.almacen.set('');
     this.lineas.set([]);
     this.filtro.set('');
