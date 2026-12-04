@@ -43,9 +43,7 @@
           <span class="font-semibold text-slate-800">{{ o.documento || 'Sin documento' }}</span>
         </div>
         <div>
-          <span class="block text-slate-400">{{
-            o.tipo === 'AJUSTE' ? 'Tipo de ajuste' : 'Motivo'
-          }}</span>
+          <span class="block text-slate-400">Motivo</span>
           <span class="font-semibold text-slate-800">{{ o.motivo }}</span>
         </div>
         <div>
@@ -58,9 +56,15 @@
           <span class="block text-slate-400">Registrado por</span>
           <span class="font-semibold text-slate-800">{{ o.registradoPor }}</span>
         </div>
+        @if (o.tercero) {
+          <div>
+            <span class="block text-slate-400">{{ etiquetaTercero() }}</span>
+            <span class="font-semibold text-slate-800">{{ o.tercero }}</span>
+          </div>
+        }
         @if (o.area) {
           <div>
-            <span class="block text-slate-400">Área solicitante</span>
+            <span class="block text-slate-400">{{ etiquetaArea() }}</span>
             <span class="font-semibold text-slate-800">{{ o.area }}</span>
           </div>
         }
@@ -90,16 +94,26 @@
                 <th class="py-2 px-3 font-medium">Material</th>
                 <th class="py-2 px-3 font-medium">Almacén</th>
                 <th class="py-2 px-3 font-medium">Efecto</th>
+                @if (hayCausas()) {
+                  <th class="py-2 px-3 font-medium">Causa</th>
+                }
                 <th class="py-2 px-3 font-medium text-right">Cantidad</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-100">
               @for (m of o.movimientos; track $index) {
                 <tr>
-                  <td class="py-2 px-3 font-mono text-xs text-emerald-700">{{ m.codigo }}</td>
-                  <td class="py-2 px-3">{{ m.material }}</td>
-                  <td class="py-2 px-3">{{ m.almacen }}</td>
-                  <td class="py-2 px-3">
+                  <td class="py-2 px-3 font-mono text-xs text-emerald-700 align-top">
+                    {{ m.codigo }}
+                  </td>
+                  <td class="py-2 px-3 align-top">
+                    {{ m.material }}
+                    @if (m.nota) {
+                      <p class="text-xs text-slate-500">{{ m.nota }}</p>
+                    }
+                  </td>
+                  <td class="py-2 px-3 align-top">{{ m.almacen }}</td>
+                  <td class="py-2 px-3 align-top">
                     @if (m.tipo === 'AUMENTO') {
                       <span
                         class="text-xs font-semibold bg-green-100 text-green-700 rounded-full px-2.5 py-1"
@@ -112,7 +126,10 @@
                       >
                     }
                   </td>
-                  <td class="py-2 px-3 text-right font-semibold">
+                  @if (hayCausas()) {
+                    <td class="py-2 px-3 text-xs align-top">{{ m.causa || '—' }}</td>
+                  }
+                  <td class="py-2 px-3 text-right font-semibold align-top whitespace-nowrap">
                     {{ m.tipo === 'AUMENTO' ? '+' : '−' }}{{ m.cantidad }} {{ m.unidad }}
                   </td>
                 </tr>

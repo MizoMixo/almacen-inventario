@@ -174,9 +174,9 @@ export class NuevoAjuste {
       this.causaGeneral = '';
       for (const l of this.lineas()) l.causa = '';
     }
-    // El inventario general parte de los materiales que tienen stock en el almacén
+    // El inventario general parte de todos los materiales activos
     if (r?.exigeTodosLosMateriales && this.almacen()) {
-      this.cargarConStock();
+      this.cargarTodos();
     }
   }
 
@@ -188,7 +188,7 @@ export class NuevoAjuste {
   cambiarAlmacen(valor: string) {
     this.almacen.set(valor);
     this.lineas.set([]); // el stock del sistema cambia, así que se vacía la tabla
-    if (valor && this.regla()?.exigeTodosLosMateriales) this.cargarConStock();
+    if (valor && this.regla()?.exigeTodosLosMateriales) this.cargarTodos();
   }
 
   // ---------- Causas ----------
@@ -403,15 +403,6 @@ export class NuevoAjuste {
     const usados = this.seleccionados();
     const nuevas = this.materiales
       .filter((m) => !usados.includes(m.codigo))
-      .map((m) => this.nuevaLinea(m));
-    this.lineas.update((l) => [...l, ...nuevas]);
-  }
-
-  // Solo los materiales con stock en el almacén (los que exige el inventario general)
-  private cargarConStock() {
-    const usados = this.seleccionados();
-    const nuevas = this.materiales
-      .filter((m) => this.sistemaEn(m.codigo) > 0 && !usados.includes(m.codigo))
       .map((m) => this.nuevaLinea(m));
     this.lineas.update((l) => [...l, ...nuevas]);
   }

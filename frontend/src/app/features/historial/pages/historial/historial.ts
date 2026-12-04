@@ -67,8 +67,10 @@ export class Historial {
       if (desde && o.fecha < desde) return false;
       if (hasta && o.fecha > hasta) return false;
       if (texto) {
+        // También busca por tercero (proveedor, donante, entidad) y por la causa de las diferencias
+        const causas = o.movimientos.map((m) => m.causa ?? '').join(' ');
         const contenido =
-          `${titulo(o)} ${o.documento} ${o.motivo} ${o.registradoPor}`.toLowerCase();
+          `${titulo(o)} ${o.documento} ${o.motivo} ${o.tercero ?? ''} ${causas} ${o.registradoPor}`.toLowerCase();
         if (!contenido.includes(texto)) return false;
       }
       return true;

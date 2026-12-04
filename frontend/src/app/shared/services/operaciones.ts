@@ -27,6 +27,8 @@ interface OperacionApi {
     almacen: string;
     tipo: 'AUMENTO' | 'DISMINUCION';
     cantidad: number;
+    nota: string | null;
+    causa: string | null;
   }[];
 }
 
@@ -52,6 +54,8 @@ function aOperacion(o: OperacionApi): Operacion {
       almacen: m.almacen,
       tipo: m.tipo,
       cantidad: m.cantidad,
+      nota: m.nota ?? undefined,
+      causa: m.causa ?? undefined,
     })),
   };
 }

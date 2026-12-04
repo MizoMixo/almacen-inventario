@@ -18,7 +18,7 @@
           type="text"
           [ngModel]="busqueda()"
           (ngModelChange)="busqueda.set($event)"
-          placeholder="N.º, documento, motivo o usuario..."
+          placeholder="N.º, documento, motivo, tercero o causa..."
           class="w-full rounded-lg border border-slate-300 pl-9 pr-3 py-2 text-sm"
         />
       </div>
@@ -128,7 +128,12 @@
             </td>
             <td class="py-3 px-3 whitespace-nowrap">{{ o.fecha }}</td>
             <td class="py-3 px-3">{{ resumenAlmacen(o) }}</td>
-            <td class="py-3 px-3">{{ o.documento || '—' }}</td>
+            <td class="py-3 px-3">
+              {{ o.documento || '—' }}
+              @if (o.tercero) {
+                <p class="text-xs text-slate-500">{{ o.tercero }}</p>
+              }
+            </td>
             <td class="py-3 px-3">{{ items(o) }}</td>
             <td class="py-3 px-3">{{ o.registradoPor }}</td>
             <td class="py-3 px-3 text-right">

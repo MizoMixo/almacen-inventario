@@ -47,6 +47,8 @@ export interface Movimiento {
   almacen: string;
   tipo: TipoMovimiento;
   cantidad: number;
+  nota?: string;
+  causa?: string; // causa de la diferencia (solo en ajustes)
 }
 
 // Una operación agrupa varios movimientos
