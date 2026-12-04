@@ -15,6 +15,7 @@ import { Catalogos } from '@shared/services/catalogos';
 import { Operaciones } from '@shared/services/operaciones';
 import { DetalleOperacion } from '@shared/components/detalle-operacion/detalle-operacion';
 import { COLOR_BARRA, cantidadMateriales, resumenAlmacen, titulo } from '@shared/utils/operaciones';
+import { Sesion } from '@core/auth/sesion';
 
 const CRITICOS_VISIBLES = 5; // cuántos materiales críticos se muestran en Inicio
 
@@ -38,6 +39,7 @@ const CRITICOS_VISIBLES = 5; // cuántos materiales críticos se muestran en Ini
 export class Inicio {
   private operaciones = inject(Operaciones);
   private catalogos = inject(Catalogos);
+  sesion = inject(Sesion);
 
   // Últimas operaciones y detalle de la seleccionada
   ultimos = this.operaciones.ultimas(5);

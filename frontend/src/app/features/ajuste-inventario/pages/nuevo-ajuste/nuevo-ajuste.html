@@ -1,8 +1,8 @@
 @let er = errores();
 
 <app-encabezado-formulario
-  [titulo]="esGeneral() ? 'Conteo general trimestral' : 'Nuevo ajuste puntual'"
-  subtitulo="Selecciona el almacén y busca los materiales cuyo stock físico difiere del sistema."
+  titulo="Nuevo ajuste de inventario"
+  subtitulo="Elige el motivo y el almacén, y registra el stock físico contado de cada material."
   rutaVolver="/ajuste-inventario"
   [correlativo]="guardado() ? '' : etiquetaCorrelativo()"
   [guardado]="guardado()"
@@ -10,9 +10,11 @@
     'Ajuste N.º ' + numeroGuardado() + ' guardado. No se puede editar ni guardar por segunda vez.'
   "
 >
-  <span class="text-xs font-semibold bg-purple-100 text-purple-700 rounded-full px-3 py-1">
-    {{ esGeneral() ? 'Conteo general' : 'Ajuste puntual' }}
-  </span>
+  @if (motivo) {
+    <span class="text-xs font-semibold bg-purple-100 text-purple-700 rounded-full px-3 py-1">
+      {{ motivo }}
+    </span>
+  }
 </app-encabezado-formulario>
 
 <fieldset [disabled]="guardado()" class="min-w-0">
@@ -21,6 +23,7 @@
     <h2 class="text-lg font-bold text-[#16304f] mb-4">Datos del ajuste</h2>
 
     <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <!-- Fila 1: fecha y motivo -->
       <div>
         <label class="block text-xs font-semibold mb-1">Fecha de ajuste *</label>
         <input type="date" [(ngModel)]="fecha" [max]="hoy" [class]="clase(er.fecha)" />
@@ -29,6 +32,33 @@
         }
       </div>
 
+      <div class="md:col-span-2">
+        <label class="block text-xs font-semibold mb-1">Motivo del ajuste *</label>
+        <select
+          [ngModel]="motivo"
+          (ngModelChange)="cambiarMotivo($event)"
+          [class]="clase(er.motivo)"
+        >
+          <option value="">Seleccionar motivo</option>
+          @for (m of motivos; track m) {
+            <option [value]="m">{{ m }}</option>
+          }
+        </select>
+        @if (er.motivo) {
+          <p class="mt-1 text-xs text-red-600">{{ er.motivo }}</p>
+        }
+      </div>
+
+      <!-- Reglas del motivo elegido -->
+      @if (descripcionReglas()) {
+        <p
+          class="md:col-span-3 rounded-lg bg-sky-50 border border-sky-200 px-3 py-2 text-xs text-sky-800"
+        >
+          {{ descripcionReglas() }}
+        </p>
+      }
+
+      <!-- Fila 2: almacén y documento (los tipos dependen del motivo) -->
       <div>
         <label class="block text-xs font-semibold mb-1">Almacén a ajustar *</label>
         <select
@@ -47,52 +77,64 @@
       </div>
 
       <div>
-        <label class="block text-xs font-semibold mb-1">Tipo de ajuste *</label>
-        <select [ngModel]="tipo" (ngModelChange)="cambiarTipo($event)" [class]="clase(er.tipo)">
-          @for (t of tipos; track t) {
+        <label class="block text-xs font-semibold mb-1">Tipo de documento *</label>
+        <select
+          [ngModel]="tipoDocumento"
+          (ngModelChange)="elegirDocumento($event)"
+          [disabled]="!motivo"
+          [class]="clase(er.tipoDocumento) + ' disabled:bg-slate-100 disabled:text-slate-400'"
+        >
+          <option value="">{{ motivo ? 'Seleccionar tipo' : 'Primero elige el motivo' }}</option>
+          @for (t of tiposDocumento; track t) {
             <option [value]="t">{{ t }}</option>
           }
         </select>
-        @if (er.tipo) {
-          <p class="mt-1 text-xs text-red-600">{{ er.tipo }}</p>
+        @if (er.tipoDocumento) {
+          <p class="mt-1 text-xs text-red-600">{{ er.tipoDocumento }}</p>
+        }
+        @if (avisoDocumento()) {
+          <p class="mt-1 text-xs text-amber-600">{{ avisoDocumento() }}</p>
         }
       </div>
 
       <div>
-        <label class="block text-xs font-semibold mb-1">
-          Documento / Acta de respaldo
-          <span class="font-normal text-slate-400">(opcional)</span>
-        </label>
+        <label class="block text-xs font-semibold mb-1">N.º de acta *</label>
         <input
           type="text"
-          [value]="documento"
-          (input)="alEscribirDocumento($event)"
+          [value]="acta"
+          (input)="alEscribirActa($event)"
           maxlength="30"
           placeholder="Ej.: ACTA-INV-2026-Q4"
           autocomplete="off"
-          [class]="clase(er.documento)"
+          [class]="clase(er.acta)"
         />
-        @if (er.documento) {
-          <p class="mt-1 text-xs text-red-600">{{ er.documento }}</p>
+        @if (er.acta) {
+          <p class="mt-1 text-xs text-red-600">{{ er.acta }}</p>
         }
       </div>
 
-      <div class="md:col-span-2">
+      <!-- Observaciones: el texto de ayuda depende del motivo -->
+      <div class="md:col-span-3">
         <div class="flex items-center justify-between mb-1">
-          <label class="block text-xs font-semibold"
-            >Justificación / Observaciones de auditoría *</label
-          >
-          <span class="text-[11px] font-mono text-slate-400">{{ justificacion.length }} / 200</span>
+          <label class="block text-xs font-semibold">
+            Observaciones
+            @if (regla()?.requiereObservaciones) {
+              *
+            } @else {
+              <span class="font-normal text-slate-400">(opcional)</span>
+            }
+          </label>
+          <span class="text-[11px] font-mono text-slate-400">{{ observaciones.length }} / 300</span>
         </div>
-        <input
-          type="text"
-          [(ngModel)]="justificacion"
-          maxlength="200"
-          placeholder="Describe el motivo del ajuste (ej. Conteo físico trimestral Q4 supervisado en almacén)"
-          [class]="clase(er.justificacion)"
-        />
-        @if (er.justificacion) {
-          <p class="mt-1 text-xs text-red-600">{{ er.justificacion }}</p>
+        <textarea
+          [(ngModel)]="observaciones"
+          rows="3"
+          maxlength="300"
+          [placeholder]="placeholderObservaciones()"
+          [class]="clase(er.observaciones)"
+        ></textarea>
+        @if (er.observaciones) {
+          <p class="mt-1 text-xs text-red-600">{{ er.observaciones }}</p>
         }
       </div>
     </div>
@@ -152,6 +194,9 @@
             <th class="py-3 px-3 font-semibold text-right">Stock sistema</th>
             <th class="py-3 px-3 font-semibold">Stock físico real</th>
             <th class="py-3 px-3 font-semibold">Diferencia</th>
+            @if (regla()?.requiereCausa) {
+              <th class="py-3 px-3 font-semibold">Causa</th>
+            }
             <th class="py-3 px-3 font-semibold">Nota por ítem</th>
             <th class="py-3 px-3"></th>
           </tr>
@@ -211,6 +256,25 @@
                   >
                 }
               </td>
+              @if (regla()?.requiereCausa) {
+                <td class="py-2 px-3 w-56 align-top">
+                  @if (d === null || d === 0) {
+                    <span class="text-slate-400">—</span>
+                  } @else {
+                    @let opciones = d < 0 ? causasFaltante : causasSobrante;
+                    @let eCausa = e(vCausa(l));
+                    <select [(ngModel)]="l.causa" [class]="claseLinea(eCausa)">
+                      <option value="">Seleccionar causa</option>
+                      @for (c of opciones; track c) {
+                        <option [value]="c">{{ c }}</option>
+                      }
+                    </select>
+                    @if (eCausa) {
+                      <p class="mt-1 text-xs text-red-600">{{ eCausa }}</p>
+                    }
+                  }
+                </td>
+              }
               <td class="py-2 px-3 align-top">
                 <input
                   type="text"
@@ -235,7 +299,10 @@
             </tr>
           } @empty {
             <tr>
-              <td colspan="7" class="py-10 text-center text-slate-500">
+              <td
+                [attr.colspan]="regla()?.requiereCausa ? 8 : 7"
+                class="py-10 text-center text-slate-500"
+              >
                 <p>Aún no hay materiales cargados para conteo.</p>
                 <p class="text-xs">Usa «Buscar material» o «Cargar todos los materiales».</p>
               </td>
@@ -248,6 +315,9 @@
     @if (er.lineas) {
       <p class="campo-error mt-3 text-sm text-red-600">{{ er.lineas }}</p>
     }
+    @if (er.cobertura) {
+      <p class="campo-error mt-3 text-sm text-red-600">{{ er.cobertura }}</p>
+    }
 
     @let r = resumen();
     <div class="flex flex-col sm:flex-row sm:justify-between gap-2 text-xs mt-4">
@@ -258,6 +328,11 @@
         <span class="text-green-700">+{{ r.sobrantes }} sobrantes</span>
         <span class="text-red-600">-{{ r.faltantes }} faltantes</span>
         <span>{{ r.sinCambio }} sin cambio</span>
+        @if (regla()?.requiereCausa) {
+          <span [class]="r.sinCausa > 0 ? 'text-amber-600 font-semibold' : 'text-slate-500'">
+            {{ r.sinCausa }} {{ r.sinCausa === 1 ? 'causa pendiente' : 'causas pendientes' }}
+          </span>
+        }
       </p>
       <span class="text-slate-500">
         Al guardar, el stock del sistema quedará igual al valor físico ingresado.

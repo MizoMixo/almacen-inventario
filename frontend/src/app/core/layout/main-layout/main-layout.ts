@@ -25,6 +25,7 @@ interface ItemMenu {
   texto: string;
   ruta: string;
   icono: any;
+  soloAdmin?: boolean; // solo se muestra al administrador
 }
 
 interface GrupoMenu {
@@ -79,7 +80,12 @@ export class MainLayout {
         { texto: 'Entradas', ruta: '/entradas', icono: LucidePackagePlus },
         { texto: 'Salidas', ruta: '/salidas', icono: LucidePackageMinus },
         { texto: 'Transferencias', ruta: '/transferencias', icono: LucideArrowLeftRight },
-        { texto: 'Ajuste de inventario', ruta: '/ajuste-inventario', icono: LucideClipboardCheck },
+        {
+          texto: 'Ajuste de inventario',
+          ruta: '/ajuste-inventario',
+          icono: LucideClipboardCheck,
+          soloAdmin: true,
+        },
       ],
     },
     {

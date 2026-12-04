@@ -3,7 +3,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { LucideDownload, LucidePlus, LucideTrash } from '@lucide/angular';
-import { Material } from '@shared/models/inventario';
+import { Material, MotivoRegla } from '@shared/models/inventario';
 import { Catalogos } from '@shared/services/catalogos';
 import { Operaciones } from '@shared/services/operaciones';
 import { BuscadorMateriales } from '@shared/components/buscador-materiales/buscador-materiales';
@@ -25,6 +25,7 @@ interface Linea {
   material: Material;
   sistema: number;
   fisico: number | null;
+  causa: string; // nombre de la causa de la diferencia ('' = sin elegir)
   nota: string;
 }
 
@@ -49,16 +50,49 @@ export class NuevoAjuste {
 
   // Catálogos (vienen del servicio)
   almacenes = this.catalogos.almacenes;
-  tipos = this.catalogos.tiposAjuste;
+  motivos = this.catalogos.tiposAjuste;
   tipoGeneral = this.catalogos.tipoAjusteGeneral;
   materiales = this.catalogos.materiales;
 
-  // Datos del ajuste (la fecha empieza con la de hoy). Desde "Conteo general trimestral" el tipo ya viene elegido.
+  // Causas ofrecidas según el signo de la diferencia (las "AMBOS" valen para los dos casos)
+  causasFaltante = this.catalogos.causas
+    .filter((c) => c.aplicaA !== 'SOBRANTE')
+    .map((c) => c.nombre);
+  causasSobrante = this.catalogos.causas
+    .filter((c) => c.aplicaA !== 'FALTANTE')
+    .map((c) => c.nombre);
+
+  // Reglas del motivo elegido y documentos que admite (cambian al elegir el motivo)
+  regla = signal<MotivoRegla | null>(null);
+  tiposDocumento: string[] = [];
+  avisoDocumento = signal('');
+  placeholderObservaciones = computed(
+    () => this.regla()?.ayudaObservaciones ?? 'Información adicional del ajuste (opcional)',
+  );
+
+  // Nota azul con las reglas del motivo (se arma con las banderas del motivo, no con su nombre)
+  descripcionReglas = computed(() => {
+    const r = this.regla();
+    if (!r) return '';
+    const partes: string[] = [];
+    if (r.exigeTodosLosMateriales) {
+      partes.push('Debe incluir todos los materiales con stock del almacén.');
+    }
+    if (r.soloAumentos) {
+      partes.push('Solo admite aumentos: el stock contado no puede ser menor que el del sistema.');
+    }
+    if (r.requiereCausa) {
+      partes.push('Toda diferencia necesita una causa.');
+    }
+    return partes.join(' ');
+  });
+
+  // Datos del ajuste (la fecha empieza con la de hoy)
   fecha = hoyISO();
-  tipo =
-    this.route.snapshot.queryParamMap.get('tipo') === 'general' ? this.tipoGeneral : this.tipos[0];
-  documento = '';
-  justificacion = '';
+  motivo = '';
+  tipoDocumento = '';
+  acta = '';
+  observaciones = '';
 
   almacen = signal('');
   lineas = signal<Linea[]>([]);
@@ -85,6 +119,10 @@ export class NuevoAjuste {
 
   constructor() {
     this.cargarCorrelativo();
+    // Desde el botón "Inventario general" de la lista el motivo ya viene elegido
+    if (this.route.snapshot.queryParamMap.get('tipo') === 'general') {
+      this.cambiarMotivo(this.tipoGeneral);
+    }
   }
 
   private cargarCorrelativo() {
@@ -92,10 +130,6 @@ export class NuevoAjuste {
       next: (n) => this.numeroEstimado.set(n),
       error: () => this.numeroEstimado.set(null),
     });
-  }
-
-  esGeneral() {
-    return this.tipo === this.tipoGeneral;
   }
 
   sistemaEn(codigo: string): number {
@@ -106,46 +140,109 @@ export class NuevoAjuste {
   detalleSistema = (m: Material) =>
     `${m.codigo} · Stock sistema: ${this.sistemaEn(m.codigo)} ${m.unidad}`;
 
+  // ---------- Motivo, documento y almacén ----------
+  // Al elegir el motivo se filtran los documentos permitidos y se aplican sus reglas
+  cambiarMotivo(nombre: string) {
+    this.motivo = nombre;
+    const r = nombre ? this.catalogos.reglasDe('AJUSTE', nombre) : null;
+    this.regla.set(r);
+    this.tiposDocumento = r ? r.documentosPermitidos.map((d) => d.nombre) : [];
+
+    // Si el documento elegido ya no corresponde al nuevo motivo, se limpia (y se avisa)
+    if (!this.tiposDocumento.includes(this.tipoDocumento)) {
+      const habiaDocumento = !!this.tipoDocumento;
+      this.tipoDocumento = this.tiposDocumento.length === 1 ? this.tiposDocumento[0] : '';
+      this.avisoDocumento.set(
+        habiaDocumento && !this.tipoDocumento
+          ? 'Se limpió el tipo de documento porque no corresponde a este motivo.'
+          : '',
+      );
+    }
+
+    // Si el nuevo motivo no pide causa, se descartan las ya elegidas
+    if (!r?.requiereCausa) {
+      for (const l of this.lineas()) l.causa = '';
+    }
+    // El inventario general parte de los materiales que tienen stock en el almacén
+    if (r?.exigeTodosLosMateriales && this.almacen()) {
+      this.cargarConStock();
+    }
+  }
+
+  elegirDocumento(nombre: string) {
+    this.tipoDocumento = nombre;
+    this.avisoDocumento.set('');
+  }
+
   cambiarAlmacen(valor: string) {
     this.almacen.set(valor);
     this.lineas.set([]); // el stock del sistema cambia, así que se vacía la tabla
-    if (valor && this.esGeneral()) this.cargarTodos();
-  }
-
-  cambiarTipo(valor: string) {
-    this.tipo = valor;
-    if (this.esGeneral() && this.almacen() && this.lineas().length === 0) this.cargarTodos();
+    if (valor && this.regla()?.exigeTodosLosMateriales) this.cargarConStock();
   }
 
   // ---------- Validaciones ----------
+  vMotivo() {
+    return this.motivo ? '' : 'Selecciona el motivo del ajuste.';
+  }
   vAlmacen() {
     return this.almacen() ? '' : 'Selecciona el almacén.';
   }
-  vTipo() {
-    return this.tipo ? '' : 'Selecciona el tipo de ajuste.';
+  vTipoDocumento() {
+    return this.tipoDocumento ? '' : 'Selecciona el tipo de documento.';
   }
-  vDocumento(): string {
-    const d = this.documento.trim();
-    if (!d) return ''; // es opcional
-    return /^[A-Z0-9][A-Z0-9\-\/]{0,29}$/.test(d)
+  vActa(): string {
+    const a = this.acta.trim();
+    if (!a) return 'Ingresa el número del acta.';
+    return /^[A-Z0-9][A-Z0-9\-\/]{0,29}$/.test(a)
       ? ''
       : 'Usa letras, números, guion o barra (máx. 30).';
   }
-  vJustificacion(): string {
-    const j = this.justificacion.trim();
-    if (!j) return 'Describe el motivo del ajuste.';
-    if (j.length < 10) return 'Escribe al menos 10 caracteres.';
-    if (!/[A-Za-zÁÉÍÓÚáéíóúÑñ]/.test(j)) return 'Debe incluir texto, no solo números o símbolos.';
-    return '';
+  vObservaciones() {
+    return this.regla()?.requiereObservaciones && !this.observaciones.trim()
+      ? 'Las observaciones son obligatorias para este motivo.'
+      : '';
   }
   vFisico(l: Linea) {
     const f = l.fisico;
     if (f === null || f === undefined || f < 0) return 'Obligatorio (0 o más)';
     if (l.material.permiteDecimales) {
-      return maximoDosDecimales(f) ? '' : 'Máx. 2 decimales';
+      if (!maximoDosDecimales(f)) return 'Máx. 2 decimales';
+    } else if (!Number.isInteger(f)) {
+      return 'Solo enteros';
     }
-    return Number.isInteger(f) ? '' : 'Solo enteros';
+    if (this.regla()?.soloAumentos && f < l.sistema) return 'Solo aumentos';
+    return '';
   }
+  // La causa es obligatoria en cada línea con diferencia y debe corresponder a faltante o sobrante
+  vCausa(l: Linea) {
+    if (!this.regla()?.requiereCausa) return '';
+    const d = this.diferencia(l);
+    if (d === null || d === 0) return '';
+    const opciones = d < 0 ? this.causasFaltante : this.causasSobrante;
+    return opciones.includes(l.causa) ? '' : 'Elige la causa';
+  }
+
+  // Inventario general: materiales con stock en el almacén que aún no están en la tabla
+  faltanPorContar = computed(() => {
+    if (!this.regla()?.exigeTodosLosMateriales || !this.almacen()) return [] as string[];
+    const usados = this.seleccionados();
+    return this.materiales
+      .filter((m) => this.sistemaEn(m.codigo) > 0 && !usados.includes(m.codigo))
+      .map((m) => m.codigo);
+  });
+
+  textoCobertura = computed(() => {
+    const faltan = this.faltanPorContar();
+    if (faltan.length === 0) return '';
+    const lista =
+      faltan.slice(0, 5).join(', ') + (faltan.length > 5 ? ` y ${faltan.length - 5} más` : '');
+    return (
+      (faltan.length === 1
+        ? 'Falta 1 material con stock'
+        : `Faltan ${faltan.length} materiales con stock`) +
+      ` por contar: ${lista}. Usa «Cargar todos los materiales».`
+    );
+  });
 
   e(mensaje: string) {
     return this.intentado() ? mensaje : '';
@@ -154,11 +251,13 @@ export class NuevoAjuste {
   errores() {
     return {
       fecha: this.e(errorFecha(this.fecha)),
+      motivo: this.e(this.vMotivo()),
       almacen: this.e(this.vAlmacen()),
-      tipo: this.e(this.vTipo()),
-      documento: this.e(this.vDocumento()),
-      justificacion: this.e(this.vJustificacion()),
+      tipoDocumento: this.e(this.vTipoDocumento()),
+      acta: this.e(this.vActa()),
+      observaciones: this.e(this.vObservaciones()),
       lineas: this.e(this.lineas().length === 0 ? 'Agrega al menos un material.' : ''),
+      cobertura: this.e(this.textoCobertura()),
     };
   }
 
@@ -166,12 +265,14 @@ export class NuevoAjuste {
     const lineas = this.lineas();
     return (
       !errorFecha(this.fecha) &&
+      !this.vMotivo() &&
       !this.vAlmacen() &&
-      !this.vTipo() &&
-      !this.vDocumento() &&
-      !this.vJustificacion() &&
+      !this.vTipoDocumento() &&
+      !this.vActa() &&
+      !this.vObservaciones() &&
+      !this.textoCobertura() &&
       lineas.length > 0 &&
-      lineas.every((l) => !this.vFisico(l))
+      lineas.every((l) => !this.vFisico(l) && !this.vCausa(l))
     );
   }
 
@@ -179,26 +280,35 @@ export class NuevoAjuste {
   avisoFaltantes(): string {
     const faltan: string[] = [];
     if (errorFecha(this.fecha)) faltan.push('Fecha');
+    if (this.vMotivo()) faltan.push('Motivo');
     if (this.vAlmacen()) faltan.push('Almacén');
-    if (this.vTipo()) faltan.push('Tipo de ajuste');
-    if (this.vDocumento()) faltan.push('Acta válida');
-    if (this.vJustificacion()) faltan.push('Justificación');
+    if (this.vTipoDocumento()) faltan.push('Tipo de documento');
+    if (this.vActa()) faltan.push('N.º de acta válido');
+    if (this.vObservaciones()) faltan.push('Observaciones');
 
     const lineas = this.lineas();
     if (lineas.length === 0) {
       faltan.push('agregar al menos 1 material');
     } else if (lineas.some((l) => this.vFisico(l))) {
       faltan.push('stock físico válido en cada material');
-    } else if (lineas.every((l) => (this.diferencia(l) ?? 0) === 0)) {
-      faltan.push('al menos una diferencia con el sistema');
+    } else {
+      if (lineas.some((l) => this.vCausa(l))) faltan.push('causa en cada diferencia');
+      if (this.faltanPorContar().length > 0) {
+        faltan.push(
+          `contar todos los materiales con stock (faltan ${this.faltanPorContar().length})`,
+        );
+      }
+      if (lineas.every((l) => (this.diferencia(l) ?? 0) === 0)) {
+        faltan.push('al menos una diferencia con el sistema');
+      }
     }
     return unirLista(faltan);
   }
 
-  alEscribirDocumento(ev: Event) {
+  alEscribirActa(ev: Event) {
     const el = ev.target as HTMLInputElement;
     el.value = el.value.toUpperCase().replace(/[^A-Z0-9\-\/]/g, '');
-    this.documento = el.value;
+    this.acta = el.value;
   }
 
   // ---------- Tabla y materiales ----------
@@ -221,7 +331,7 @@ export class NuevoAjuste {
   // El stock físico empieza igual al del sistema
   private nuevaLinea(m: Material): Linea {
     const sistema = this.sistemaEn(m.codigo);
-    return { material: m, sistema, fisico: sistema, nota: '' };
+    return { material: m, sistema, fisico: sistema, causa: '', nota: '' };
   }
 
   agregar(m: Material) {
@@ -229,10 +339,20 @@ export class NuevoAjuste {
     this.lineas.update((l) => [...l, this.nuevaLinea(m)]);
   }
 
+  // Todos los materiales activos (incluye los que tienen stock cero)
   cargarTodos() {
     const usados = this.seleccionados();
     const nuevas = this.materiales
       .filter((m) => !usados.includes(m.codigo))
+      .map((m) => this.nuevaLinea(m));
+    this.lineas.update((l) => [...l, ...nuevas]);
+  }
+
+  // Solo los materiales con stock en el almacén (los que exige el inventario general)
+  private cargarConStock() {
+    const usados = this.seleccionados();
+    const nuevas = this.materiales
+      .filter((m) => this.sistemaEn(m.codigo) > 0 && !usados.includes(m.codigo))
       .map((m) => this.nuevaLinea(m));
     this.lineas.update((l) => [...l, ...nuevas]);
   }
@@ -250,15 +370,21 @@ export class NuevoAjuste {
   resumen() {
     let sobrantes = 0,
       faltantes = 0,
-      sinCambio = 0;
+      sinCambio = 0,
+      sinCausa = 0;
     for (const l of this.lineas()) {
       const d = this.diferencia(l);
       if (d === null) continue;
       if (d > 0) sobrantes++;
       else if (d < 0) faltantes++;
       else sinCambio++;
+      if (this.vCausa(l)) sinCausa++;
     }
-    return { sobrantes, faltantes, sinCambio };
+    return { sobrantes, faltantes, sinCambio, sinCausa };
+  }
+
+  private idCausa(nombre: string): number | null {
+    return this.catalogos.causas.find((c) => c.nombre === nombre)?.id ?? null;
   }
 
   // ---------- Guardar ----------
@@ -281,21 +407,24 @@ export class NuevoAjuste {
     this.error.set('');
     this.enviando.set(true);
 
+    const pideCausa = this.regla()?.requiereCausa ?? false;
+
     this.operaciones
       .registrar({
         tipo: 'AJUSTE',
         fecha: this.fecha,
-        motivoId: this.catalogos.idMotivo('AJUSTE', this.tipo),
-        tipoDocumentoId: null,
+        motivoId: this.catalogos.idMotivo('AJUSTE', this.motivo),
+        tipoDocumentoId: this.catalogos.idTipoDocumento(this.tipoDocumento),
         serie: null,
-        numeroDocumento: this.documento.trim() || null, // en los ajustes guarda el acta
+        numeroDocumento: this.acta.trim(), // el número del acta
         almacenId: this.catalogos.idAlmacen(this.almacen()),
-        observaciones: this.justificacion.trim() || null,
+        observaciones: this.observaciones.trim() || null,
         // "cantidad" es el stock FÍSICO contado; el backend calcula la diferencia
         items: this.lineas().map((l) => ({
           materialId: l.material.id,
           cantidad: l.fisico ?? 0,
           nota: l.nota.trim() || null,
+          causaId: pideCausa && (this.diferencia(l) ?? 0) !== 0 ? this.idCausa(l.causa) : null,
         })),
       })
       .subscribe({
@@ -314,9 +443,13 @@ export class NuevoAjuste {
 
   nuevoAjuste() {
     this.fecha = hoyISO();
-    this.tipo = this.tipos[0];
-    this.documento = '';
-    this.justificacion = '';
+    this.motivo = '';
+    this.regla.set(null);
+    this.tiposDocumento = [];
+    this.avisoDocumento.set('');
+    this.tipoDocumento = '';
+    this.acta = '';
+    this.observaciones = '';
     this.almacen.set('');
     this.lineas.set([]);
     this.filtro.set('');

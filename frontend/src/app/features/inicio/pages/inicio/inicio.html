@@ -24,13 +24,15 @@
       <svg lucideArrowLeftRight [size]="16" class="text-amber-500"></svg>
       Transferencia
     </a>
-    <a
-      routerLink="/ajuste-inventario/nuevo"
-      class="inline-flex items-center gap-2 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-sm font-semibold rounded-lg px-3.5 py-2 shadow-sm"
-    >
-      <svg lucideClipboardCheck [size]="16" class="text-purple-500"></svg>
-      Ajuste
-    </a>
+    @if (sesion.esAdministrador()) {
+      <a
+        routerLink="/ajuste-inventario/nuevo"
+        class="inline-flex items-center gap-2 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-sm font-semibold rounded-lg px-3.5 py-2 shadow-sm"
+      >
+        <svg lucideClipboardCheck [size]="16" class="text-purple-500"></svg>
+        Ajuste
+      </a>
+    }
   </div>
 </div>
 

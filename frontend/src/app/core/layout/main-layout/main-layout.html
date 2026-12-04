@@ -20,15 +20,17 @@
           <p class="pt-4 pb-1 px-2 text-slate-300">{{ g.titulo }}</p>
         }
         @for (i of g.items; track i.texto) {
-          <a
-            [routerLink]="i.ruta"
-            routerLinkActive="bg-[#446c96]"
-            (click)="cerrarMenu()"
-            class="flex items-center gap-3 rounded-lg px-4 py-2.5 uppercase hover:bg-white/10"
-          >
-            <svg [lucideIcon]="i.icono" [size]="20"></svg>
-            <span>{{ i.texto }}</span>
-          </a>
+          @if (!i.soloAdmin || sesion.esAdministrador()) {
+            <a
+              [routerLink]="i.ruta"
+              routerLinkActive="bg-[#446c96]"
+              (click)="cerrarMenu()"
+              class="flex items-center gap-3 rounded-lg px-4 py-2.5 uppercase hover:bg-white/10"
+            >
+              <svg [lucideIcon]="i.icono" [size]="20"></svg>
+              <span>{{ i.texto }}</span>
+            </a>
+          }
         }
       }
     </nav>
