@@ -1,11 +1,14 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { forkJoin, map, Observable } from 'rxjs';
+import { forkJoin, map, Observable, switchMap } from 'rxjs';
 import { API_URL } from '@core/config/api';
 import {
   CausaDiferencia,
+  EstadoStock,
+  FilaStock,
   Material,
   MotivoRegla,
+  PeticionMinimos,
   StockCritico,
   StockPorAlmacen,
   TipoOperacion,
@@ -28,13 +31,20 @@ interface MaterialApi {
   activo: boolean;
 }
 interface StockApi {
+  materialId: number;
   codigo: string;
   material: string;
   unidadMedida: string;
   stockMinimo: number;
   stockTotal: number;
   estado: 'AGOTADO' | 'BAJO' | 'NORMAL';
-  almacenes: { almacenId: number; almacen: string; stock: number }[];
+  almacenes: {
+    almacenId: number;
+    almacen: string;
+    stock: number;
+    stockMinimo: number;
+    estado: EstadoStock;
+  }[];
 }
 // Los datos vienen de la API (se cargan una vez antes de mostrar el layout).
 // Las pantallas usan las mismas propiedades de siempre; los formularios convierten nombres a ids con idXxx().
@@ -52,6 +62,9 @@ export class Catalogos {
   stockMinimo: Record<string, number> = {};
   stockCritico: StockCritico[] = [];
   resumenStock = { total: 0, normal: 0, bajo: 0, agotado: 0 };
+
+  // Stock por material con el mínimo y el estado de cada almacén (lo usa Consultar stock)
+  filasStock: FilaStock[] = [];
 
   motivosIngreso: string[] = [];
   motivosSalida: string[] = [];
@@ -158,6 +171,13 @@ export class Catalogos {
       .pipe(map((filas) => this.aplicarStock(filas)));
   }
 
+  // Guarda el mínimo consolidado y el de cada almacén (solo administrador) y refresca el stock
+  guardarMinimos(materialId: number, peticion: PeticionMinimos): Observable<void> {
+    return this.http
+      .put(`${API_URL}/materiales/${materialId}/minimos`, peticion)
+      .pipe(switchMap(() => this.recargarStock()));
+  }
+
   private aplicarStock(filas: StockApi[]) {
     const stock: StockPorAlmacen = {};
     const minimo: Record<string, number> = {};
@@ -168,7 +188,7 @@ export class Catalogos {
       for (const a of f.almacenes) {
         (stock[a.almacen] ??= {})[f.codigo] = a.stock;
       }
-      // El mínimo es único por material, así que el estado se calcula con el stock total
+      // El estado global compara el stock total con el mínimo consolidado
       if (f.estado !== 'NORMAL') {
         critico.push({
           nombre: f.material,
@@ -196,5 +216,25 @@ export class Catalogos {
       bajo: filas.filter((f) => f.estado === 'BAJO').length,
       agotado: filas.filter((f) => f.estado === 'AGOTADO').length,
     };
+
+    // Detalle por material y almacén (con el mínimo y el estado que calcula el backend)
+    this.filasStock = filas.map((f) => ({
+      materialId: f.materialId,
+      codigo: f.codigo,
+      nombre: f.material,
+      unidad: f.unidadMedida,
+      permiteDecimales:
+        this.materiales.find((m) => m.id === f.materialId)?.permiteDecimales ?? false,
+      minimo: f.stockMinimo,
+      total: f.stockTotal,
+      estado: f.estado,
+      almacenes: f.almacenes.map((a) => ({
+        almacenId: a.almacenId,
+        almacen: a.almacen,
+        stock: a.stock,
+        minimo: a.stockMinimo,
+        estado: a.estado,
+      })),
+    }));
   }
 }

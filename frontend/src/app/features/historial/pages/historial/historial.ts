@@ -26,8 +26,8 @@ export class Historial {
     { valor: 'AJUSTE', texto: 'Ajustes' },
   ];
 
-  // Filtros
-  busqueda = signal('');
+  // Filtros. Se puede llegar con la búsqueda ya puesta: /historial?q=MAT-001 (por ejemplo, desde Consultar stock)
+  busqueda = signal(this.route.snapshot.queryParamMap.get('q') ?? '');
   tipo = signal<'' | TipoOperacion>(this.tipoDeLaUrl());
 
   // Permite llegar con el tipo ya filtrado: /historial?tipo=INGRESO
@@ -67,10 +67,11 @@ export class Historial {
       if (desde && o.fecha < desde) return false;
       if (hasta && o.fecha > hasta) return false;
       if (texto) {
-        // También busca por tercero (proveedor, donante, entidad) y por la causa de las diferencias
+        // También busca por tercero (proveedor, donante, entidad), por los materiales y por la causa de las diferencias
+        const materiales = o.movimientos.map((m) => `${m.codigo} ${m.material}`).join(' ');
         const causas = o.movimientos.map((m) => m.causa ?? '').join(' ');
         const contenido =
-          `${titulo(o)} ${o.documento} ${o.motivo} ${o.tercero ?? ''} ${causas} ${o.registradoPor}`.toLowerCase();
+          `${titulo(o)} ${o.documento} ${o.motivo} ${o.tercero ?? ''} ${materiales} ${causas} ${o.registradoPor}`.toLowerCase();
         if (!contenido.includes(texto)) return false;
       }
       return true;

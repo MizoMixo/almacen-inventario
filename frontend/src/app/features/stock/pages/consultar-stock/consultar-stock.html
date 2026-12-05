@@ -1,7 +1,24 @@
-<h1 class="text-2xl font-bold text-[#16304f]">Consultar stock</h1>
-<p class="text-sm text-slate-600 mb-4">
-  Consulta existencias consolidadas o por sede, alertas de stock mínimo
-</p>
+<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+  <div>
+    <h1 class="text-2xl font-bold text-[#16304f]">Consultar stock</h1>
+    <p class="text-sm text-slate-600">
+      Consulta existencias consolidadas o por almacén, con alertas de stock mínimo.
+    </p>
+  </div>
+  <span
+    class="self-start rounded-xl bg-white/80 border border-slate-300 px-3.5 py-2 text-xs text-slate-600 shadow-sm"
+  >
+    {{ contexto() }}
+  </span>
+</div>
+
+@if (aviso()) {
+  <p
+    class="mb-4 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm px-4 py-2.5"
+  >
+    {{ aviso() }}
+  </p>
+}
 
 <!-- Tarjetas: también funcionan como filtros -->
 <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
@@ -20,7 +37,7 @@
       ></span>
     </div>
     <p class="text-3xl font-bold mt-1">{{ conteo().total }}</p>
-    <p class="text-xs text-slate-500">Ítems en catálogo</p>
+    <p class="text-xs text-slate-500">{{ descTotal() }}</p>
   </button>
 
   <button
@@ -56,7 +73,7 @@
       ></span>
     </div>
     <p class="text-3xl font-bold mt-1 text-amber-600">{{ conteo().bajo }}</p>
-    <p class="text-xs text-slate-500">Requieren reposición</p>
+    <p class="text-xs text-slate-500">En el mínimo o por debajo</p>
   </button>
 
   <button
@@ -74,7 +91,7 @@
       ></span>
     </div>
     <p class="text-3xl font-bold mt-1 text-rose-600">{{ conteo().agotado }}</p>
-    <p class="text-xs text-slate-500">Sin existencias (Stock = 0)</p>
+    <p class="text-xs text-slate-500">{{ descAgotado() }}</p>
   </button>
 </div>
 
@@ -103,7 +120,7 @@
       <label class="block text-xs font-semibold mb-1">Almacén</label>
       <select
         [ngModel]="almacen()"
-        (ngModelChange)="almacen.set($event)"
+        (ngModelChange)="cambiarAlmacen($event)"
         class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
       >
         <option value="">Todos los almacenes (Consolidado)</option>
@@ -125,6 +142,9 @@
         <option value="bajo">Bajo</option>
         <option value="agotado">Agotado</option>
         <option value="critico">Bajo y agotado</option>
+        @if (almacen()) {
+          <option value="sinminimo">Sin mínimo</option>
+        }
       </select>
     </div>
 
@@ -138,14 +158,50 @@
       </button>
     </div>
   </div>
+
+  <!-- Alertas por almacén y orden -->
+  <div
+    class="mt-4 pt-3 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-slate-600"
+  >
+    <div>
+      @if (!almacen()) {
+        <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+          <input
+            type="checkbox"
+            [ngModel]="soloAlertas()"
+            (ngModelChange)="soloAlertas.set($event)"
+            class="rounded border-slate-300"
+          />
+          <span>Solo con alertas de mínimo por almacén ({{ alertas() }})</span>
+        </label>
+      }
+    </div>
+
+    <div class="flex items-center gap-2">
+      <label class="font-semibold text-slate-600">Ordenar por:</label>
+      <select
+        [ngModel]="orden()"
+        (ngModelChange)="orden.set($event)"
+        class="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs bg-white font-medium text-slate-700"
+      >
+        <option value="estado">Estado (críticos primero)</option>
+        <option value="codigo">Código</option>
+        <option value="mayor">Mayor stock</option>
+        <option value="menor">Menor stock</option>
+      </select>
+    </div>
+  </div>
 </section>
 
 <!-- Tabla de existencias -->
-<section class="bg-white rounded-2xl shadow-md p-6">
-  <div class="flex items-center justify-between mb-4">
-    <h2 class="text-lg font-bold text-[#16304f]">{{ titulo() }}</h2>
-    <span class="text-sm text-slate-500">
-      Mostrando {{ filas().length }} {{ filas().length === 1 ? 'material' : 'materiales' }}
+<section class="bg-white rounded-2xl shadow-md p-5 sm:p-6">
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+    <div>
+      <h2 class="text-lg font-bold text-[#16304f]">{{ titulo() }}</h2>
+      <p class="text-xs text-slate-500">{{ subtitulo() }}</p>
+    </div>
+    <span class="text-sm font-medium text-slate-500">
+      Mostrando {{ filas().length }} de {{ totalMateriales() }} materiales
     </span>
   </div>
 
@@ -155,62 +211,125 @@
         <tr>
           <th class="py-3 px-3 font-semibold">Código</th>
           <th class="py-3 px-3 font-semibold">Material / unidad</th>
-          <th class="py-3 px-3 font-semibold">Desglose por almacén</th>
-          <th class="py-3 px-3 font-semibold">Stock actual vs mínimo</th>
+          <th class="py-3 px-3 font-semibold">{{ columnaDesglose() }}</th>
+          <th class="py-3 px-3 font-semibold">{{ columnaStock() }}</th>
+          <th class="py-3 px-3 font-semibold text-right">Acciones</th>
         </tr>
       </thead>
       <tbody>
-        @for (f of filas(); track f.m.codigo) {
+        @for (v of filas(); track v.fila.materialId) {
           <tr class="border-b border-slate-200">
-            <td class="py-3 px-3 font-mono text-xs text-emerald-700">{{ f.m.codigo }}</td>
-
-            <td class="py-3 px-3">
-              <p class="font-medium">{{ f.m.nombre }}</p>
-              <p class="text-xs text-slate-500">Unidad: {{ f.m.unidad }}</p>
+            <td class="py-3 px-3 font-mono text-xs text-emerald-700 whitespace-nowrap">
+              {{ v.fila.codigo }}
             </td>
 
             <td class="py-3 px-3">
-              <div class="flex flex-wrap gap-1.5">
-                @for (d of f.desglose; track d.almacen) {
-                  <span
-                    [class]="
-                      'text-xs rounded px-2 py-0.5 ' +
-                      (d.cantidad > 0
-                        ? 'bg-slate-100 text-slate-700'
-                        : 'bg-slate-50 text-slate-400')
-                    "
-                  >
-                    {{ d.almacen }}: <span class="font-semibold">{{ d.cantidad }}</span>
-                  </span>
+              <p class="font-medium">{{ v.fila.nombre }}</p>
+              <p class="text-xs text-slate-500">Unidad: {{ v.fila.unidad }}</p>
+            </td>
+
+            <!-- Desglose: por almacén (con su propio estado) o disponibilidad en los demás -->
+            <td class="py-3 px-3">
+              @if (!almacen()) {
+                <div class="flex flex-wrap gap-1.5">
+                  @for (a of v.fila.almacenes; track a.almacenId) {
+                    <span
+                      [class]="
+                        'inline-flex items-center gap-1 text-xs rounded px-2 py-0.5 ' +
+                        chipAlmacen(a)
+                      "
+                      [title]="tituloAlmacen(a, v.fila.unidad)"
+                    >
+                      {{ corto(a.almacen) }}: <span class="font-semibold">{{ a.stock }}</span>
+                    </span>
+                  }
+                </div>
+                @if (v.estado === 'NORMAL' && v.enAlerta.length > 0) {
+                  <p class="mt-1.5 flex items-center gap-1 text-[11px] text-amber-700">
+                    <svg lucideTriangleAlert [size]="13" class="shrink-0"></svg>
+                    <span
+                      >Requiere reposición en: <strong>{{ nombresEnAlerta(v) }}</strong></span
+                    >
+                  </p>
                 }
-              </div>
+              } @else {
+                <div class="flex flex-wrap gap-1.5">
+                  @for (a of v.otros; track a.almacenId) {
+                    <span
+                      [class]="
+                        'text-xs rounded px-2 py-0.5 ' +
+                        (a.stock > 0
+                          ? 'bg-blue-50 text-blue-800 border border-blue-200'
+                          : 'bg-slate-50 text-slate-400')
+                      "
+                    >
+                      {{ corto(a.almacen) }}: <span class="font-semibold">{{ a.stock }}</span>
+                    </span>
+                  } @empty {
+                    <span class="text-xs text-slate-400">No hay otros almacenes</span>
+                  }
+                </div>
+              }
             </td>
 
+            <!-- Stock frente al mínimo de la vista -->
             <td class="py-3 px-3 min-w-56">
               <div class="flex items-center justify-between gap-3">
                 <p>
-                  <span class="text-lg font-bold">{{ f.total }}</span>
+                  <span class="text-lg font-bold">{{ v.stock }}</span>
                   <span class="text-xs text-slate-500">
-                    {{ f.m.unidad }} · mín. {{ f.m.minimo }}</span
+                    {{ v.fila.unidad }} ·
+                    {{ v.estado === 'SIN_MINIMO' ? 'sin mínimo' : 'mín. ' + v.minimo }}</span
                   >
                 </p>
-                <span [class]="'text-xs font-semibold rounded-full px-2.5 py-1 ' + chip[f.estado]">
-                  {{ etiquetas[f.estado] }}
+                <span [class]="'text-xs font-semibold rounded-full px-2.5 py-1 ' + chip[v.estado]">
+                  {{ etiqueta[v.estado] }}
                 </span>
               </div>
-              <div class="mt-2 h-1.5 w-full rounded-full bg-slate-200">
-                <div
-                  [class]="'h-1.5 rounded-full ' + barra[f.estado]"
-                  [style.width.%]="porcentaje(f.total, f.m.minimo)"
-                ></div>
+              <p [class]="'mt-1 text-xs font-medium ' + claseMargen(v.estado)">
+                {{ margen(v) }}
+              </p>
+            </td>
+
+            <td class="py-3 px-3 text-right whitespace-nowrap">
+              <div class="inline-flex items-center justify-end gap-2">
+                <a
+                  [routerLink]="['/historial']"
+                  [queryParams]="{ q: v.fila.codigo }"
+                  class="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold px-3 py-1.5"
+                  title="Ver los movimientos de este material"
+                >
+                  <svg lucideRotateCcwClock [size]="14"></svg>
+                  Movimientos
+                </a>
+                @if (sesion.esAdministrador()) {
+                  <button
+                    type="button"
+                    (click)="abrirMinimos(v)"
+                    class="rounded-lg bg-[#446c96] hover:bg-[#3a5f86] text-white text-xs font-semibold px-3 py-1.5"
+                  >
+                    Mínimos
+                  </button>
+                }
               </div>
             </td>
           </tr>
         } @empty {
           <tr>
-            <td colspan="4" class="py-10 text-center text-slate-500">
-              <p>No se encontraron materiales con esos filtros.</p>
-              <p class="text-xs">Prueba con «Limpiar filtros».</p>
+            <td colspan="5" class="py-10 text-center text-slate-500">
+              <p class="font-semibold text-slate-700">
+                No se encontraron materiales con esos filtros
+              </p>
+              <p class="text-xs mt-1">
+                Prueba limpiando la búsqueda o cambiando el almacén seleccionado.
+              </p>
+              <button
+                type="button"
+                (click)="limpiarFiltros()"
+                class="mt-4 rounded-lg bg-[#446c96] hover:bg-[#3a5f86] text-white text-xs font-semibold px-4 py-2"
+              >
+                Restablecer filtros
+              </button>
             </td>
           </tr>
         }
@@ -218,3 +337,7 @@
     </table>
   </div>
 </section>
+
+@if (modal(); as f) {
+  <app-modal-minimos [fila]="f" (cerrar)="modal.set(null)" (guardado)="alGuardarMinimos()" />
+}

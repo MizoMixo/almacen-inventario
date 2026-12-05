@@ -99,3 +99,34 @@ export interface StockCritico {
   minimo: number;
   unidad: string;
 }
+
+// Estado de stock. SIN_MINIMO solo existe a nivel de almacén (ese almacén no tiene mínimo configurado)
+export type EstadoStock = 'AGOTADO' | 'BAJO' | 'NORMAL' | 'SIN_MINIMO';
+
+// Un material en un almacén, tal como lo entrega GET /api/stock
+export interface StockAlmacen {
+  almacenId: number;
+  almacen: string;
+  stock: number;
+  minimo: number; // mínimo de ese almacén (0 = sin mínimo)
+  estado: EstadoStock;
+}
+
+// Un material con su stock total, su mínimo consolidado y su desglose por almacén
+export interface FilaStock {
+  materialId: number;
+  codigo: string;
+  nombre: string;
+  unidad: string;
+  permiteDecimales: boolean;
+  minimo: number; // mínimo consolidado
+  total: number;
+  estado: 'AGOTADO' | 'BAJO' | 'NORMAL'; // estado global (stock total frente al consolidado)
+  almacenes: StockAlmacen[];
+}
+
+// Lo que se envía a PUT /api/materiales/{id}/minimos
+export interface PeticionMinimos {
+  stockMinimo: number;
+  almacenes: { almacenId: number; stockMinimo: number }[];
+}
