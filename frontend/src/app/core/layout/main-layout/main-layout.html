@@ -66,10 +66,14 @@
       </div>
 
       <div class="flex items-center gap-4">
-        <div class="text-right leading-tight">
+        <a
+          routerLink="/mi-cuenta"
+          title="Mi cuenta"
+          class="text-right leading-tight rounded-lg px-2 py-1 hover:bg-slate-100"
+        >
           <p class="font-semibold text-slate-800">{{ sesion.nombre() }}</p>
           <p class="text-xs text-slate-500">{{ sesion.rolTexto() }}</p>
-        </div>
+        </a>
 
         <div class="h-8 w-px bg-slate-300"></div>
 

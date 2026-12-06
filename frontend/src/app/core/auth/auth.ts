@@ -26,4 +26,9 @@ export class Auth {
       .get<UsuarioSesion>(`${API_URL}/auth/me`)
       .pipe(tap((u) => this.sesion.actualizarUsuario(u)));
   }
+
+  // Mi cuenta: cambia la contraseña del propio usuario (el backend responde 409 si la actual no coincide)
+  cambiarClave(claveActual: string, claveNueva: string): Observable<void> {
+    return this.http.patch<void>(`${API_URL}/auth/clave`, { claveActual, claveNueva });
+  }
 }

@@ -1,6 +1,7 @@
 import { Routes } from '@angular/router';
 import { MainLayout } from './core/layout/main-layout/main-layout';
 import { authGuard } from './core/auth/auth.guard';
+import { adminGuard } from './core/auth/admin.guard';
 
 export const routes: Routes = [
   {
@@ -49,6 +50,19 @@ export const routes: Routes = [
       {
         path: 'stock',
         loadChildren: () => import('./features/stock/stock.routes').then((m) => m.STOCK_ROUTES),
+      },
+      {
+        path: 'administracion',
+        canActivate: [adminGuard],
+        loadChildren: () =>
+          import('./features/administracion/administracion.routes').then(
+            (m) => m.ADMINISTRACION_ROUTES,
+          ),
+      },
+      {
+        path: 'mi-cuenta',
+        loadChildren: () =>
+          import('./features/mi-cuenta/mi-cuenta.routes').then((m) => m.MI_CUENTA_ROUTES),
       },
     ],
   },

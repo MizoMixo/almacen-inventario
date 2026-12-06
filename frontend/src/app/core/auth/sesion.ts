@@ -7,6 +7,7 @@ export interface UsuarioSesion {
   username: string;
   nombreCompleto: string;
   rol: Rol;
+  activo: boolean;
 }
 
 const CLAVE_TOKEN = 'almacen.token';

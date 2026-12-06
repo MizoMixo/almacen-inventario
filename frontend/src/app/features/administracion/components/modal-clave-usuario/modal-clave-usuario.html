@@ -1,0 +1,97 @@
+@let u = usuario();
+@let eNueva = e(vNueva());
+@let eConf = e(vConfirmar());
+
+<div
+  class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50"
+  (click)="cerrar.emit()"
+>
+  <div
+    class="bg-white rounded-2xl shadow-xl w-full max-w-md max-h-[90vh] flex flex-col"
+    (click)="$event.stopPropagation()"
+  >
+    <div
+      class="flex items-start justify-between gap-4 px-6 py-4 bg-[#16304f] text-white rounded-t-2xl"
+    >
+      <div>
+        <h3 class="text-lg font-bold">Restablecer contraseña</h3>
+        <p class="text-xs text-white/80 mt-0.5">{{ u.nombreCompleto }} ({{ u.username }})</p>
+      </div>
+      <button
+        type="button"
+        (click)="cerrar.emit()"
+        aria-label="Cerrar"
+        class="p-1.5 rounded-lg text-white/80 hover:text-white hover:bg-white/10"
+      >
+        <svg lucideX [size]="20"></svg>
+      </button>
+    </div>
+
+    <form (ngSubmit)="guardar()" novalidate class="flex flex-col min-h-0">
+      <div class="p-6 space-y-4 overflow-y-auto">
+        <p class="text-xs text-slate-600 bg-blue-50/70 border border-blue-100 rounded-xl p-3">
+          La nueva contraseña reemplaza a la anterior. Comunícasela al usuario en persona. Las
+          sesiones que ya tenga abiertas no se cierran por este cambio.
+        </p>
+
+        <div>
+          <label class="block text-xs font-semibold mb-1">Nueva contraseña</label>
+          <input
+            [type]="mostrar ? 'text' : 'password'"
+            name="nueva"
+            [(ngModel)]="nueva"
+            maxlength="72"
+            autocomplete="new-password"
+            [class]="clase(eNueva)"
+          />
+          @if (eNueva) {
+            <p class="mt-1 text-xs text-red-600">{{ eNueva }}</p>
+          }
+        </div>
+        <div>
+          <label class="block text-xs font-semibold mb-1">Repite la nueva contraseña</label>
+          <input
+            [type]="mostrar ? 'text' : 'password'"
+            name="confirmar"
+            [(ngModel)]="confirmar"
+            maxlength="72"
+            autocomplete="new-password"
+            [class]="clase(eConf)"
+          />
+          @if (eConf) {
+            <p class="mt-1 text-xs text-red-600">{{ eConf }}</p>
+          }
+        </div>
+        <label class="flex items-center gap-2 text-xs text-slate-600">
+          <input type="checkbox" name="mostrar" [(ngModel)]="mostrar" />
+          Mostrar contraseñas
+        </label>
+      </div>
+
+      @if (error()) {
+        <p class="px-6 py-2.5 text-sm text-rose-700 bg-rose-50 border-t border-rose-200">
+          {{ error() }}
+        </p>
+      }
+
+      <div
+        class="px-6 py-4 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-2 rounded-b-2xl"
+      >
+        <button
+          type="button"
+          (click)="cerrar.emit()"
+          class="rounded-xl border border-slate-300 bg-white hover:bg-slate-100 px-4 py-2 text-sm font-semibold text-slate-700"
+        >
+          Cancelar
+        </button>
+        <button
+          type="submit"
+          [disabled]="enviando()"
+          class="rounded-xl bg-[#446c96] hover:bg-[#3a5f86] disabled:opacity-60 px-4 py-2 text-sm font-semibold text-white shadow-sm"
+        >
+          {{ enviando() ? 'Guardando...' : 'Restablecer contraseña' }}
+        </button>
+      </div>
+    </form>
+  </div>
+</div>

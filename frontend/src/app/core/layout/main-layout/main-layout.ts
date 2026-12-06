@@ -94,10 +94,18 @@ export class MainLayout {
         { texto: 'Consultar stock', ruta: '/stock', icono: LucideBoxes },
         { texto: 'Historial de operaciones', ruta: '/historial', icono: LucideRotateCcwClock },
         { texto: 'Reportes', ruta: '/reportes', icono: LucideFileText },
-        { texto: 'Ajustes', ruta: '/ajustes', icono: LucideSettings },
+        {
+          texto: 'Administración',
+          ruta: '/administracion',
+          icono: LucideSettings,
+          soloAdmin: true,
+        },
       ],
     },
   ];
+
+  // Páginas que no están en el menú pero deben aparecer en el breadcrumb
+  private extras: ItemMenu[] = [{ texto: 'Mi cuenta', ruta: '/mi-cuenta', icono: null }];
 
   // Para el breadcrumb: la dirección actual
   private url = toSignal(
@@ -108,7 +116,7 @@ export class MainLayout {
     { initialValue: this.router.url },
   );
 
-  private todos = this.grupos.flatMap((g) => g.items);
+  private todos = [...this.grupos.flatMap((g) => g.items), ...this.extras];
 
   // Sección actual del menú
   seccion = computed(() => this.todos.find((i) => this.url().startsWith(i.ruta)) ?? this.todos[0]);

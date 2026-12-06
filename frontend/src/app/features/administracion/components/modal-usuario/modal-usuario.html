@@ -1,0 +1,149 @@
+@let eUser = e(vUsername());
+@let eNombre = e(vNombre());
+@let eRol = e(vRol());
+@let ePass = e(vPassword());
+@let eConf = e(vConfirmar());
+
+<div
+  class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50"
+  (click)="cerrar.emit()"
+>
+  <div
+    class="bg-white rounded-2xl shadow-xl w-full max-w-lg max-h-[90vh] flex flex-col"
+    (click)="$event.stopPropagation()"
+  >
+    <div
+      class="flex items-center justify-between gap-4 px-6 py-4 bg-[#16304f] text-white rounded-t-2xl"
+    >
+      <h3 class="text-lg font-bold">{{ esNuevo() ? 'Nuevo usuario' : 'Editar usuario' }}</h3>
+      <button
+        type="button"
+        (click)="cerrar.emit()"
+        aria-label="Cerrar"
+        class="p-1.5 rounded-lg text-white/80 hover:text-white hover:bg-white/10"
+      >
+        <svg lucideX [size]="20"></svg>
+      </button>
+    </div>
+
+    <form (ngSubmit)="guardar()" novalidate class="flex flex-col min-h-0">
+      <div class="p-6 space-y-4 overflow-y-auto">
+        <div>
+          <label class="block text-xs font-semibold mb-1">Nombre de usuario</label>
+          <input
+            type="text"
+            name="username"
+            [(ngModel)]="username"
+            [disabled]="!esNuevo()"
+            maxlength="50"
+            autocomplete="off"
+            placeholder="Ej.: almacenero3"
+            [class]="
+              clase(eUser) + (esNuevo() ? '' : ' bg-slate-50 text-slate-500 cursor-not-allowed')
+            "
+          />
+          @if (eUser) {
+            <p class="mt-1 text-xs text-red-600">{{ eUser }}</p>
+          } @else if (!esNuevo()) {
+            <p class="mt-1 text-xs text-slate-500">El nombre de usuario no se puede cambiar.</p>
+          }
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold mb-1">Nombre completo</label>
+          <input
+            type="text"
+            name="nombre"
+            [(ngModel)]="nombre"
+            maxlength="150"
+            autocomplete="off"
+            placeholder="Ej.: Juan Pérez Quispe"
+            [class]="clase(eNombre)"
+          />
+          @if (eNombre) {
+            <p class="mt-1 text-xs text-red-600">{{ eNombre }}</p>
+          }
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold mb-1">Rol</label>
+          <select name="rol" [(ngModel)]="rol" [class]="clase(eRol) + ' bg-white'">
+            <option value="">Selecciona un rol</option>
+            <option value="ALMACENERO">Almacenero</option>
+            <option value="ADMINISTRADOR">Administrador</option>
+          </select>
+          @if (eRol) {
+            <p class="mt-1 text-xs text-red-600">{{ eRol }}</p>
+          } @else if (rol) {
+            <p class="mt-1 text-xs text-slate-500">{{ descripcionRol[rol] }}</p>
+          }
+        </div>
+
+        @if (esNuevo()) {
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold mb-1">Contraseña</label>
+              <input
+                [type]="mostrar ? 'text' : 'password'"
+                name="password"
+                [(ngModel)]="password"
+                maxlength="72"
+                autocomplete="new-password"
+                [class]="clase(ePass)"
+              />
+              @if (ePass) {
+                <p class="mt-1 text-xs text-red-600">{{ ePass }}</p>
+              }
+            </div>
+            <div>
+              <label class="block text-xs font-semibold mb-1">Repite la contraseña</label>
+              <input
+                [type]="mostrar ? 'text' : 'password'"
+                name="confirmar"
+                [(ngModel)]="confirmar"
+                maxlength="72"
+                autocomplete="new-password"
+                [class]="clase(eConf)"
+              />
+              @if (eConf) {
+                <p class="mt-1 text-xs text-red-600">{{ eConf }}</p>
+              }
+            </div>
+          </div>
+          <label class="flex items-center gap-2 text-xs text-slate-600">
+            <input type="checkbox" name="mostrar" [(ngModel)]="mostrar" />
+            Mostrar contraseñas
+          </label>
+          <p class="text-xs text-slate-500">
+            Mínimo 8 caracteres. Comunica la contraseña al usuario en persona.
+          </p>
+        }
+      </div>
+
+      @if (error()) {
+        <p class="px-6 py-2.5 text-sm text-rose-700 bg-rose-50 border-t border-rose-200">
+          {{ error() }}
+        </p>
+      }
+
+      <div
+        class="px-6 py-4 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-2 rounded-b-2xl"
+      >
+        <button
+          type="button"
+          (click)="cerrar.emit()"
+          class="rounded-xl border border-slate-300 bg-white hover:bg-slate-100 px-4 py-2 text-sm font-semibold text-slate-700"
+        >
+          Cancelar
+        </button>
+        <button
+          type="submit"
+          [disabled]="enviando()"
+          class="rounded-xl bg-[#446c96] hover:bg-[#3a5f86] disabled:opacity-60 px-4 py-2 text-sm font-semibold text-white shadow-sm"
+        >
+          {{ enviando() ? 'Guardando...' : esNuevo() ? 'Crear usuario' : 'Guardar cambios' }}
+        </button>
+      </div>
+    </form>
+  </div>
+</div>

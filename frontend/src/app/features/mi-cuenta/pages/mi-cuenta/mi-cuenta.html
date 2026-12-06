@@ -1,0 +1,114 @@
+@let eActual = e(vActual());
+@let eNueva = e(vNueva());
+@let eConf = e(vConfirmar());
+@let u = sesion.usuario();
+
+<div class="mb-4">
+  <h1 class="text-2xl font-bold text-[#16304f]">Mi cuenta</h1>
+  <p class="text-sm text-slate-600">Consulta tus datos y cambia tu contraseña.</p>
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+  <!-- Datos -->
+  <div class="bg-white rounded-2xl shadow-md p-6">
+    <h2 class="text-base font-bold text-[#16304f] mb-4">Mis datos</h2>
+    <dl class="space-y-3 text-sm">
+      <div>
+        <dt class="text-xs font-semibold uppercase tracking-wide text-slate-500">
+          Nombre completo
+        </dt>
+        <dd class="mt-0.5 text-slate-800">{{ u?.nombreCompleto }}</dd>
+      </div>
+      <div>
+        <dt class="text-xs font-semibold uppercase tracking-wide text-slate-500">Usuario</dt>
+        <dd class="mt-0.5 font-mono text-slate-800">{{ u?.username }}</dd>
+      </div>
+      <div>
+        <dt class="text-xs font-semibold uppercase tracking-wide text-slate-500">Rol</dt>
+        <dd class="mt-0.5 text-slate-800">{{ sesion.rolTexto() }}</dd>
+      </div>
+    </dl>
+    <p class="mt-4 text-xs text-slate-500">
+      Si necesitas cambiar tu nombre o tu rol, solicítalo a un administrador.
+    </p>
+  </div>
+
+  <!-- Cambio de contraseña -->
+  <div class="bg-white rounded-2xl shadow-md p-6">
+    <h2 class="text-base font-bold text-[#16304f] mb-4">Cambiar contraseña</h2>
+
+    @if (exito()) {
+      <p
+        class="mb-4 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm px-4 py-2.5"
+      >
+        {{ exito() }}
+      </p>
+    }
+    @if (error()) {
+      <p
+        class="mb-4 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-sm px-4 py-2.5"
+      >
+        {{ error() }}
+      </p>
+    }
+
+    <form (ngSubmit)="guardar()" novalidate class="space-y-4">
+      <div>
+        <label class="block text-xs font-semibold mb-1">Contraseña actual</label>
+        <input
+          [type]="mostrar ? 'text' : 'password'"
+          name="actual"
+          [(ngModel)]="actual"
+          autocomplete="current-password"
+          [class]="clase(eActual)"
+        />
+        @if (eActual) {
+          <p class="mt-1 text-xs text-red-600">{{ eActual }}</p>
+        }
+      </div>
+      <div>
+        <label class="block text-xs font-semibold mb-1">Nueva contraseña</label>
+        <input
+          [type]="mostrar ? 'text' : 'password'"
+          name="nueva"
+          [(ngModel)]="nueva"
+          maxlength="72"
+          autocomplete="new-password"
+          [class]="clase(eNueva)"
+        />
+        @if (eNueva) {
+          <p class="mt-1 text-xs text-red-600">{{ eNueva }}</p>
+        } @else {
+          <p class="mt-1 text-xs text-slate-500">Mínimo 8 caracteres.</p>
+        }
+      </div>
+      <div>
+        <label class="block text-xs font-semibold mb-1">Repite la nueva contraseña</label>
+        <input
+          [type]="mostrar ? 'text' : 'password'"
+          name="confirmar"
+          [(ngModel)]="confirmar"
+          maxlength="72"
+          autocomplete="new-password"
+          [class]="clase(eConf)"
+        />
+        @if (eConf) {
+          <p class="mt-1 text-xs text-red-600">{{ eConf }}</p>
+        }
+      </div>
+      <label class="flex items-center gap-2 text-xs text-slate-600">
+        <input type="checkbox" name="mostrar" [(ngModel)]="mostrar" />
+        Mostrar contraseñas
+      </label>
+      <div class="flex justify-end">
+        <button
+          type="submit"
+          [disabled]="enviando()"
+          class="rounded-xl bg-[#446c96] hover:bg-[#3a5f86] disabled:opacity-60 px-5 py-2.5 text-sm font-semibold text-white shadow-sm"
+        >
+          {{ enviando() ? 'Guardando...' : 'Cambiar contraseña' }}
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
