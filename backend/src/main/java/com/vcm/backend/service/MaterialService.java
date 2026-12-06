@@ -11,6 +11,9 @@ public interface MaterialService {
 
     List<MaterialResponse> listar(String q);
 
+    // Incluye los desactivados (pantalla de administración)
+    List<MaterialResponse> listarGestion(String q);
+
     MaterialResponse obtener(Long id);
 
     MaterialResponse crear(MaterialRequest request);
@@ -18,6 +21,8 @@ public interface MaterialService {
     MaterialResponse actualizar(Long id, MaterialRequest request);
 
     void desactivar(Long id);
+
+    MaterialResponse activar(Long id);
 
     MinimosResponse minimos(Long id);
 

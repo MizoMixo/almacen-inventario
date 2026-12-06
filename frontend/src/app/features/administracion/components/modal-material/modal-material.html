@@ -1,0 +1,144 @@
+@let eCodigo = e(vCodigo());
+@let eNombre = e(vNombre());
+@let eUnidad = e(vUnidad());
+@let eMinimo = e(vMinimo());
+
+<div
+  class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50"
+  (click)="cerrar.emit()"
+>
+  <div
+    class="bg-white rounded-2xl shadow-xl w-full max-w-lg max-h-[90vh] flex flex-col"
+    (click)="$event.stopPropagation()"
+  >
+    <div
+      class="flex items-center justify-between gap-4 px-6 py-4 bg-[#16304f] text-white rounded-t-2xl"
+    >
+      <h3 class="text-lg font-bold">{{ esNuevo() ? 'Nuevo material' : 'Editar material' }}</h3>
+      <button
+        type="button"
+        (click)="cerrar.emit()"
+        aria-label="Cerrar"
+        class="p-1.5 rounded-lg text-white/80 hover:text-white hover:bg-white/10"
+      >
+        <svg lucideX [size]="20"></svg>
+      </button>
+    </div>
+
+    <form (ngSubmit)="guardar()" novalidate class="flex flex-col min-h-0">
+      <div class="p-6 space-y-4 overflow-y-auto">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-semibold mb-1">Código</label>
+            <input
+              type="text"
+              name="codigo"
+              [ngModel]="codigo"
+              (ngModelChange)="alEscribirCodigo($event)"
+              maxlength="20"
+              autocomplete="off"
+              [class]="clase(eCodigo) + ' font-mono'"
+            />
+            @if (eCodigo) {
+              <p class="mt-1 text-xs text-red-600">{{ eCodigo }}</p>
+            }
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-semibold mb-1">Nombre del material</label>
+            <input
+              type="text"
+              name="nombre"
+              [(ngModel)]="nombre"
+              maxlength="150"
+              autocomplete="off"
+              placeholder="Ej.: Cemento Portland tipo I"
+              [class]="clase(eNombre)"
+            />
+            @if (eNombre) {
+              <p class="mt-1 text-xs text-red-600">{{ eNombre }}</p>
+            }
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold mb-1">Unidad de medida</label>
+            <input
+              type="text"
+              name="unidad"
+              [(ngModel)]="unidad"
+              list="unidades-materiales"
+              maxlength="20"
+              autocomplete="off"
+              placeholder="Ej.: kg, unidad, bolsa"
+              [class]="clase(eUnidad)"
+            />
+            <datalist id="unidades-materiales">
+              @for (u of unidades(); track u) {
+                <option [value]="u"></option>
+              }
+            </datalist>
+            @if (eUnidad) {
+              <p class="mt-1 text-xs text-red-600">{{ eUnidad }}</p>
+            }
+          </div>
+          <div>
+            <label class="block text-xs font-semibold mb-1">Mínimo consolidado</label>
+            <input
+              type="number"
+              name="minimo"
+              min="0"
+              [step]="permiteDecimales ? '0.01' : '1'"
+              [(ngModel)]="minimo"
+              [class]="clase(eMinimo)"
+            />
+            @if (eMinimo) {
+              <p class="mt-1 text-xs text-red-600">{{ eMinimo }}</p>
+            }
+          </div>
+        </div>
+
+        <label class="flex items-start gap-2 text-sm text-slate-700">
+          <input type="checkbox" name="decimales" [(ngModel)]="permiteDecimales" class="mt-1" />
+          <span>
+            Admite cantidades con decimales (máximo 2)
+            <span class="block text-xs text-slate-500">
+              Actívalo para materiales que se miden en kg, litros, metros, etc. Si no, solo se
+              registran cantidades enteras.
+            </span>
+          </span>
+        </label>
+
+        <p class="text-xs text-slate-600 bg-blue-50/70 border border-blue-100 rounded-xl p-3">
+          El mínimo consolidado es la alerta de compra para toda la entidad. Los mínimos de cada
+          almacén se configuran en <strong>Consultar stock</strong> con el botón "Mínimos".
+        </p>
+      </div>
+
+      @if (error()) {
+        <p class="px-6 py-2.5 text-sm text-rose-700 bg-rose-50 border-t border-rose-200">
+          {{ error() }}
+        </p>
+      }
+
+      <div
+        class="px-6 py-4 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-2 rounded-b-2xl"
+      >
+        <button
+          type="button"
+          (click)="cerrar.emit()"
+          class="rounded-xl border border-slate-300 bg-white hover:bg-slate-100 px-4 py-2 text-sm font-semibold text-slate-700"
+        >
+          Cancelar
+        </button>
+        <button
+          type="submit"
+          [disabled]="enviando()"
+          class="rounded-xl bg-[#446c96] hover:bg-[#3a5f86] disabled:opacity-60 px-4 py-2 text-sm font-semibold text-white shadow-sm"
+        >
+          {{ enviando() ? 'Guardando...' : esNuevo() ? 'Crear material' : 'Guardar cambios' }}
+        </button>
+      </div>
+    </form>
+  </div>
+</div>

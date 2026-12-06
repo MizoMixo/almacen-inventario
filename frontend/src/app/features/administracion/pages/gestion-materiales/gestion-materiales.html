@@ -1,0 +1,204 @@
+<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+  <div>
+    <h2 class="text-lg font-bold text-[#16304f]">Catálogo de materiales</h2>
+    <p class="text-sm text-slate-600">
+      {{ totalActivos() }} activos · {{ totalInactivos() }} inactivos. Los materiales no se
+      eliminan: se desactivan para conservar el historial.
+    </p>
+  </div>
+  <button
+    type="button"
+    (click)="creando.set(true)"
+    class="inline-flex items-center justify-center gap-2 bg-[#446c96] hover:bg-[#3a5f86] text-white text-sm font-semibold rounded-xl px-5 py-3 shadow"
+  >
+    <svg lucidePlus [size]="18"></svg>
+    Nuevo material
+  </button>
+</div>
+
+@if (aviso()) {
+  <p
+    class="mb-4 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm px-4 py-2.5"
+  >
+    {{ aviso() }}
+  </p>
+}
+@if (error()) {
+  <p class="mb-4 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-sm px-4 py-2.5">
+    {{ error() }}
+  </p>
+}
+
+<div class="bg-white rounded-2xl shadow-md p-4">
+  <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
+    <div class="sm:col-span-2">
+      <label class="block text-xs font-semibold mb-1">Buscar</label>
+      <div class="relative">
+        <svg
+          lucideSearch
+          [size]="16"
+          class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+        ></svg>
+        <input
+          type="text"
+          [ngModel]="busqueda()"
+          (ngModelChange)="busqueda.set($event)"
+          placeholder="Código o nombre..."
+          class="w-full rounded-lg border border-slate-300 pl-9 pr-3 py-2 text-sm"
+        />
+      </div>
+    </div>
+    <div>
+      <label class="block text-xs font-semibold mb-1">Estado</label>
+      <select
+        [ngModel]="filtroEstado()"
+        (ngModelChange)="filtroEstado.set($event)"
+        class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+      >
+        <option value="activos">Activos</option>
+        <option value="inactivos">Inactivos</option>
+        <option value="todos">Todos</option>
+      </select>
+    </div>
+  </div>
+
+  @if (cargando()) {
+    <p class="py-8 text-center text-sm text-slate-500">Cargando materiales...</p>
+  } @else if (errorCarga()) {
+    <p class="py-6 text-center text-sm text-rose-700">{{ errorCarga() }}</p>
+  } @else {
+    @let lista = filtrados();
+    <div class="overflow-x-auto">
+      <table class="w-full text-sm min-w-[720px]">
+        <thead>
+          <tr
+            class="text-left text-xs uppercase tracking-wide text-slate-500 border-b border-slate-200"
+          >
+            <th class="py-2 pr-3 font-semibold">Código</th>
+            <th class="py-2 pr-3 font-semibold">Material</th>
+            <th class="py-2 pr-3 font-semibold">Unidad</th>
+            <th class="py-2 pr-3 font-semibold">Decimales</th>
+            <th class="py-2 pr-3 font-semibold text-right">Mín. consolidado</th>
+            <th class="py-2 pr-3 font-semibold">Estado</th>
+            <th class="py-2 font-semibold text-right">Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (m of lista; track m.id) {
+            <tr
+              [class]="'border-b border-slate-100 last:border-0 ' + (m.activo ? '' : 'opacity-60')"
+            >
+              <td class="py-3 pr-3 font-mono text-xs text-slate-600">{{ m.codigo }}</td>
+              <td class="py-3 pr-3 font-medium text-slate-800">{{ m.nombre }}</td>
+              <td class="py-3 pr-3 text-slate-600">{{ m.unidad }}</td>
+              <td class="py-3 pr-3 text-slate-600">{{ m.permiteDecimales ? 'Sí' : 'No' }}</td>
+              <td class="py-3 pr-3 text-right font-semibold text-slate-700">{{ m.stockMinimo }}</td>
+              <td class="py-3 pr-3">
+                <span
+                  [class]="
+                    'text-[11px] font-semibold px-2 py-0.5 rounded-full ' +
+                    (m.activo ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600')
+                  "
+                >
+                  {{ m.activo ? 'Activo' : 'Inactivo' }}
+                </span>
+              </td>
+              <td class="py-3">
+                <div class="flex flex-wrap justify-end gap-1.5">
+                  <button
+                    type="button"
+                    (click)="editando.set(m)"
+                    class="rounded-lg border border-slate-300 bg-white hover:bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700"
+                  >
+                    Editar
+                  </button>
+                  @if (m.activo) {
+                    <button
+                      type="button"
+                      (click)="confirmando.set(m)"
+                      class="rounded-lg border border-rose-300 bg-white hover:bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-700"
+                    >
+                      Desactivar
+                    </button>
+                  } @else {
+                    <button
+                      type="button"
+                      (click)="activar(m)"
+                      [disabled]="trabajando()"
+                      class="rounded-lg border border-emerald-300 bg-white hover:bg-emerald-50 disabled:opacity-60 px-2.5 py-1 text-xs font-semibold text-emerald-700"
+                    >
+                      Activar
+                    </button>
+                  }
+                </div>
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="7" class="py-8 text-center text-slate-500">
+                No hay materiales que coincidan con la búsqueda.
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <p class="mt-3 text-xs text-slate-500">
+      Mostrando {{ lista.length }} de {{ materiales().length }}. Los mínimos por almacén se editan
+      en Consultar stock.
+    </p>
+  }
+</div>
+
+@if (creando()) {
+  <app-modal-material
+    [material]="null"
+    [codigoSugerido]="codigoSugerido()"
+    [unidades]="unidades()"
+    (cerrar)="creando.set(false)"
+    (guardado)="alGuardar($event)"
+  />
+}
+@if (editando(); as m) {
+  <app-modal-material
+    [material]="m"
+    [unidades]="unidades()"
+    (cerrar)="editando.set(null)"
+    (guardado)="alGuardar($event)"
+  />
+}
+
+@if (confirmando(); as m) {
+  <div
+    class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50"
+    (click)="confirmando.set(null)"
+  >
+    <div
+      class="bg-white rounded-2xl shadow-xl w-full max-w-md p-6"
+      (click)="$event.stopPropagation()"
+    >
+      <h3 class="text-lg font-bold text-[#16304f]">Desactivar material</h3>
+      <p class="mt-2 text-sm text-slate-600">
+        ¿Desactivar <strong>{{ m.codigo }} · {{ m.nombre }}</strong
+        >? Dejará de aparecer en los formularios y en el stock. Solo se puede desactivar si no tiene
+        existencias en ningún almacén. Su historial se conserva y podrás activarlo de nuevo.
+      </p>
+      <div class="mt-5 flex justify-end gap-2">
+        <button
+          type="button"
+          (click)="confirmando.set(null)"
+          class="rounded-xl border border-slate-300 bg-white hover:bg-slate-100 px-4 py-2 text-sm font-semibold text-slate-700"
+        >
+          Cancelar
+        </button>
+        <button
+          type="button"
+          (click)="confirmarDesactivar()"
+          class="rounded-xl bg-rose-600 hover:bg-rose-700 px-4 py-2 text-sm font-semibold text-white shadow-sm"
+        >
+          Desactivar
+        </button>
+      </div>
+    </div>
+  </div>
+}

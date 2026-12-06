@@ -13,5 +13,8 @@ interface Pestana {
   templateUrl: './administracion.html',
 })
 export class Administracion {
-  readonly pestanas: Pestana[] = [{ texto: 'Usuarios', ruta: '/administracion/usuarios' }];
+  readonly pestanas: Pestana[] = [
+    { texto: 'Materiales', ruta: '/administracion/materiales' },
+    { texto: 'Usuarios', ruta: '/administracion/usuarios' },
+  ];
 }

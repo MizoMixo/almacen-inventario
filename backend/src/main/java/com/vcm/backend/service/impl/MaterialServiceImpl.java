@@ -42,6 +42,13 @@ public class MaterialServiceImpl implements MaterialService {
 
     @Override
     @Transactional(readOnly = true)
+    public List<MaterialResponse> listarGestion(String q) {
+        String texto = q == null ? "" : q.trim();
+        return repo.buscarTodos(texto).stream().map(MaterialResponse::de).toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public MaterialResponse obtener(Long id) {
         return MaterialResponse.de(buscar(id));
     }
@@ -53,6 +60,9 @@ public class MaterialServiceImpl implements MaterialService {
         if (repo.existsByCodigo(codigo)) {
             throw new ReglaNegocioException("Ya existe un material con el código " + codigo);
         }
+        boolean decimales = Boolean.TRUE.equals(r.permiteDecimales());
+        validarMinimo(r.stockMinimo(), decimales, codigo, "El mínimo consolidado");
+
         Material m = new Material();
         aplicar(m, r, codigo);
         return MaterialResponse.de(repo.save(m));
@@ -67,8 +77,28 @@ public class MaterialServiceImpl implements MaterialService {
             throw new ReglaNegocioException("Ya existe otro material con el código " + codigo);
         }
 
+        // Valor final de "permite decimales" (si no viene en la petición, se conserva el actual)
+        boolean decimales = r.permiteDecimales() != null ? r.permiteDecimales() : m.isPermiteDecimales();
+        validarMinimo(r.stockMinimo(), decimales, codigo, "El mínimo consolidado");
+
+        Map<Long, BigDecimal> minimos = minimosActuales(id);
+
+        // Pasar de "admite decimales" a "solo enteros" no puede dejar datos con decimales
+        if (m.isPermiteDecimales() && !decimales) {
+            if (repo.tieneMovimientosConDecimales(id)) {
+                throw new ReglaNegocioException("El material " + m.getCodigo()
+                        + " ya tiene movimientos con decimales; no se puede cambiar a solo enteros");
+            }
+            for (BigDecimal v : minimos.values()) {
+                if (tieneDecimales(v)) {
+                    throw new ReglaNegocioException("El material " + m.getCodigo()
+                            + " tiene mínimos por almacén con decimales; corrígelos antes de cambiar a solo enteros");
+                }
+            }
+        }
+
         // El mínimo consolidado debe cubrir la suma de los mínimos de sus almacenes
-        BigDecimal suma = suma(minimosActuales(id));
+        BigDecimal suma = suma(minimos);
         if (r.stockMinimo().compareTo(suma) < 0) {
             throw new ReglaNegocioException("El mínimo consolidado (" + texto(r.stockMinimo())
                     + ") no puede ser menor que la suma de los mínimos por almacén (" + texto(suma)
@@ -83,7 +113,25 @@ public class MaterialServiceImpl implements MaterialService {
     @Override
     @Transactional
     public void desactivar(Long id) {
-        buscar(id).setActivo(false);
+        Material m = buscar(id);
+        if (!m.isActivo()) {
+            return;
+        }
+        // REGLA NUEVA: las vistas de stock ocultan los materiales desactivados, así que no puede quedar stock
+        if (repo.tieneExistencias(id)) {
+            throw new ReglaNegocioException("El material " + m.getCodigo()
+                    + " todavía tiene existencias en los almacenes. Déjalo en 0 (con una salida o un ajuste)"
+                    + " antes de desactivarlo");
+        }
+        m.setActivo(false);
+    }
+
+    @Override
+    @Transactional
+    public MaterialResponse activar(Long id) {
+        Material m = buscar(id);
+        m.setActivo(true);
+        return MaterialResponse.de(m);
     }
 
     @Override
@@ -179,15 +227,23 @@ public class MaterialServiceImpl implements MaterialService {
         return minimos.values().stream().reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
+    private boolean tieneDecimales(BigDecimal valor) {
+        return valor.stripTrailingZeros().scale() > 0;
+    }
+
     // Igual que las cantidades de las operaciones: enteras si el material no admite decimales y máximo 2 decimales
     private void validarCantidad(Material m, BigDecimal valor, String campo) {
-        int decimales = Math.max(valor.stripTrailingZeros().scale(), 0);
-        if (decimales > 0 && !m.isPermiteDecimales()) {
-            throw new ReglaNegocioException(campo + " de " + m.getCodigo() + " (" + m.getUnidadMedida()
-                    + ") solo admite cantidades enteras");
+        validarMinimo(valor, m.isPermiteDecimales(), m.getCodigo(), campo);
+    }
+
+    private void validarMinimo(BigDecimal valor, boolean decimales, String codigo, String campo) {
+        int cantidadDecimales = Math.max(valor.stripTrailingZeros().scale(), 0);
+        if (cantidadDecimales > 0 && !decimales) {
+            throw new ReglaNegocioException(campo + " de " + codigo
+                    + " debe ser un número entero (el material no admite decimales)");
         }
-        if (decimales > 2) {
-            throw new ReglaNegocioException(campo + " de " + m.getCodigo() + " admite como máximo 2 decimales");
+        if (cantidadDecimales > 2) {
+            throw new ReglaNegocioException(campo + " de " + codigo + " admite como máximo 2 decimales");
         }
     }
 

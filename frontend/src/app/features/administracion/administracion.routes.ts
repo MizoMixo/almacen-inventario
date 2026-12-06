@@ -6,13 +6,17 @@ export const ADMINISTRACION_ROUTES: Routes = [
     path: '',
     component: Administracion,
     children: [
-      { path: '', redirectTo: 'usuarios', pathMatch: 'full' },
+      { path: '', redirectTo: 'materiales', pathMatch: 'full' },
+      {
+        path: 'materiales',
+        loadComponent: () =>
+          import('./pages/gestion-materiales/gestion-materiales').then((m) => m.GestionMateriales),
+      },
       {
         path: 'usuarios',
         loadComponent: () =>
           import('./pages/gestion-usuarios/gestion-usuarios').then((m) => m.GestionUsuarios),
       },
-      // En el paso 3 se agrega aquí la pestaña "materiales"
     ],
   },
 ];

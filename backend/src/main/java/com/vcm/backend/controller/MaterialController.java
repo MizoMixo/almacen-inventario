@@ -21,9 +21,17 @@ public class MaterialController {
 
     private final MaterialService service;
 
+    // Solo materiales activos (formularios y consultas)
     @GetMapping
     public List<MaterialResponse> listar(@RequestParam(required = false) String q) {
         return service.listar(q);
+    }
+
+    // Pantalla de administración: incluye los desactivados
+    @GetMapping("/gestion")
+    @PreAuthorize("hasRole('ADMINISTRADOR')")
+    public List<MaterialResponse> listarGestion(@RequestParam(required = false) String q) {
+        return service.listarGestion(q);
     }
 
     @GetMapping("/{id}")
@@ -49,6 +57,12 @@ public class MaterialController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void desactivar(@PathVariable Long id) {
         service.desactivar(id);
+    }
+
+    @PatchMapping("/{id}/activar")
+    @PreAuthorize("hasRole('ADMINISTRADOR')")
+    public MaterialResponse activar(@PathVariable Long id) {
+        return service.activar(id);
     }
 
     // Mínimo consolidado y mínimo de cada almacén
