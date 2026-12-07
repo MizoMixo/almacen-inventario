@@ -7,10 +7,11 @@ import { Operaciones } from '@shared/services/operaciones';
 import { DetalleOperacion } from '@shared/components/detalle-operacion/detalle-operacion';
 import { COLOR_BARRA, resumenAlmacen, textoItems, titulo } from '@shared/utils/operaciones';
 import { ActivatedRoute } from '@angular/router';
+import { FilaOperacion } from '@shared/components/fila-operacion/fila-operacion';
 
 @Component({
   selector: 'app-historial',
-  imports: [FormsModule, LucideSearch, DetalleOperacion],
+  imports: [FormsModule, LucideSearch, DetalleOperacion, FilaOperacion],
   templateUrl: './historial.html',
   styleUrl: './historial.css',
 })

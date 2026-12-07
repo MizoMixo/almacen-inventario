@@ -14,7 +14,6 @@ import {
   LucideClipboardCheck,
   LucideBoxes,
   LucideRotateCcwClock,
-  LucideFileText,
   LucideSettings,
 } from '@lucide/angular';
 import { Sesion } from '@core/auth/sesion';
@@ -93,7 +92,7 @@ export class MainLayout {
       items: [
         { texto: 'Consultar stock', ruta: '/stock', icono: LucideBoxes },
         { texto: 'Historial de operaciones', ruta: '/historial', icono: LucideRotateCcwClock },
-        { texto: 'Reportes', ruta: '/reportes', icono: LucideFileText },
+
         {
           texto: 'Administración',
           ruta: '/administracion',

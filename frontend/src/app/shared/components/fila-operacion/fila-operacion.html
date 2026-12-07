@@ -4,7 +4,7 @@
   class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-3 py-4 rounded-xl transition hover:bg-slate-50"
 >
   <div class="flex items-center gap-4 min-w-0">
-    <span [class]="'w-1.5 h-11 rounded-full shrink-0 ' + barra[o.tipo]"></span>
+    <span [class]="'w-1.5 self-stretch min-h-11 rounded-full shrink-0 ' + barra[o.tipo]"></span>
 
     <div class="min-w-0">
       <!-- Línea 1: título y documento -->
@@ -44,13 +44,27 @@
         <span>•</span>
         <span>{{ items(o) }}</span>
       </p>
+
+      <!-- Línea 3 (solo Historial): tercero y quién registró -->
+      @if (extras()) {
+        <p class="mt-1.5 text-xs text-slate-500">
+          @if (o.tercero) {
+            <span>{{ o.tercero }} · </span>
+          }
+          <span>Registrado por {{ o.registradoPor }}</span>
+        </p>
+      }
     </div>
   </div>
 
   <button
     type="button"
     (click)="detalle.emit(o)"
-    class="self-end sm:self-center shrink-0 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold rounded-lg px-4 py-2"
+    [class]="
+      extras()
+        ? 'w-full sm:w-auto shrink-0 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold rounded-lg px-4 py-2.5'
+        : 'self-end sm:self-center shrink-0 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold rounded-lg px-4 py-2'
+    "
   >
     Ver detalle
   </button>

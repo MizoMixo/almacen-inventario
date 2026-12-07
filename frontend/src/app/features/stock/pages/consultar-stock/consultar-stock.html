@@ -193,7 +193,7 @@
   </div>
 </section>
 
-<!-- Tabla de existencias -->
+<!-- Existencias -->
 <section class="bg-white rounded-2xl shadow-md p-5 sm:p-6">
   <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
     <div>
@@ -205,136 +205,250 @@
     </span>
   </div>
 
-  <div class="overflow-x-auto">
-    <table class="w-full text-left text-sm">
-      <thead class="bg-slate-100 text-xs uppercase text-slate-500">
-        <tr>
-          <th class="py-3 px-3 font-semibold">Código</th>
-          <th class="py-3 px-3 font-semibold">Material / unidad</th>
-          <th class="py-3 px-3 font-semibold">{{ columnaDesglose() }}</th>
-          <th class="py-3 px-3 font-semibold">{{ columnaStock() }}</th>
-          <th class="py-3 px-3 font-semibold text-right">Acciones</th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (v of filas(); track v.fila.materialId) {
-          <tr class="border-b border-slate-200">
-            <td class="py-3 px-3 font-mono text-xs text-emerald-700 whitespace-nowrap">
-              {{ v.fila.codigo }}
-            </td>
+  <div class="@container">
+    <!-- Tarjetas: cuando el ancho disponible no alcanza para la tabla -->
+    <div class="@4xl:hidden divide-y divide-slate-200">
+      @for (v of filas(); track v.fila.materialId) {
+        <div class="py-4 first:pt-1 space-y-3">
+          <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0">
+              <p class="font-mono text-xs text-emerald-700">{{ v.fila.codigo }}</p>
+              <h3 class="font-semibold text-slate-800 leading-snug">{{ v.fila.nombre }}</h3>
+            </div>
+            <span
+              [class]="'shrink-0 text-xs font-semibold rounded-full px-2.5 py-1 ' + chip[v.estado]"
+            >
+              {{ etiqueta[v.estado] }}
+            </span>
+          </div>
 
-            <td class="py-3 px-3">
-              <p class="font-medium">{{ v.fila.nombre }}</p>
-              <p class="text-xs text-slate-500">Unidad: {{ v.fila.unidad }}</p>
-            </td>
+          <div>
+            <p>
+              <span class="text-2xl font-bold">{{ v.stock }}</span>
+              <span class="text-xs text-slate-500">
+                {{ v.fila.unidad }} ·
+                {{ v.estado === 'SIN_MINIMO' ? 'sin mínimo' : 'mín. ' + v.minimo }}</span
+              >
+            </p>
+            <p [class]="'text-xs font-medium ' + claseMargen(v.estado)">{{ margen(v) }}</p>
+          </div>
 
-            <!-- Desglose: por almacén (con su propio estado) o disponibilidad en los demás -->
-            <td class="py-3 px-3">
-              @if (!almacen()) {
-                <div class="flex flex-wrap gap-1.5">
-                  @for (a of v.fila.almacenes; track a.almacenId) {
-                    <span
-                      [class]="
-                        'inline-flex items-center gap-1 text-xs rounded px-2 py-0.5 ' +
-                        chipAlmacen(a)
-                      "
-                      [title]="tituloAlmacen(a, v.fila.unidad)"
-                    >
-                      {{ corto(a.almacen) }}: <span class="font-semibold">{{ a.stock }}</span>
-                    </span>
-                  }
-                </div>
-                @if (v.estado === 'NORMAL' && v.enAlerta.length > 0) {
-                  <p class="mt-1.5 flex items-center gap-1 text-[11px] text-amber-700">
-                    <svg lucideTriangleAlert [size]="13" class="shrink-0"></svg>
-                    <span
-                      >Requiere reposición en: <strong>{{ nombresEnAlerta(v) }}</strong></span
-                    >
-                  </p>
+          <div>
+            @if (!almacen()) {
+              <div class="flex flex-wrap gap-1.5">
+                @for (a of v.fila.almacenes; track a.almacenId) {
+                  <span
+                    [class]="
+                      'inline-flex items-center gap-1 text-xs rounded px-2 py-0.5 ' + chipAlmacen(a)
+                    "
+                    [title]="tituloAlmacen(a, v.fila.unidad)"
+                  >
+                    {{ corto(a.almacen) }}: <span class="font-semibold">{{ a.stock }}</span>
+                  </span>
                 }
-              } @else {
-                <div class="flex flex-wrap gap-1.5">
-                  @for (a of v.otros; track a.almacenId) {
-                    <span
-                      [class]="
-                        'text-xs rounded px-2 py-0.5 ' +
-                        (a.stock > 0
-                          ? 'bg-blue-50 text-blue-800 border border-blue-200'
-                          : 'bg-slate-50 text-slate-400')
-                      "
-                    >
-                      {{ corto(a.almacen) }}: <span class="font-semibold">{{ a.stock }}</span>
-                    </span>
-                  } @empty {
-                    <span class="text-xs text-slate-400">No hay otros almacenes</span>
-                  }
-                </div>
-              }
-            </td>
-
-            <!-- Stock frente al mínimo de la vista -->
-            <td class="py-3 px-3 min-w-56">
-              <div class="flex items-center justify-between gap-3">
-                <p>
-                  <span class="text-lg font-bold">{{ v.stock }}</span>
-                  <span class="text-xs text-slate-500">
-                    {{ v.fila.unidad }} ·
-                    {{ v.estado === 'SIN_MINIMO' ? 'sin mínimo' : 'mín. ' + v.minimo }}</span
+              </div>
+              @if (v.estado === 'NORMAL' && v.enAlerta.length > 0) {
+                <p class="mt-1.5 flex items-center gap-1 text-[11px] text-amber-700">
+                  <svg lucideTriangleAlert [size]="13" class="shrink-0"></svg>
+                  <span
+                    >Requiere reposición en: <strong>{{ nombresEnAlerta(v) }}</strong></span
                   >
                 </p>
-                <span [class]="'text-xs font-semibold rounded-full px-2.5 py-1 ' + chip[v.estado]">
-                  {{ etiqueta[v.estado] }}
-                </span>
-              </div>
-              <p [class]="'mt-1 text-xs font-medium ' + claseMargen(v.estado)">
-                {{ margen(v) }}
+              }
+            } @else {
+              <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-400 mb-1">
+                Otros almacenes
               </p>
-            </td>
-
-            <td class="py-3 px-3 text-right whitespace-nowrap">
-              <div class="inline-flex items-center justify-end gap-2">
-                <a
-                  [routerLink]="['/historial']"
-                  [queryParams]="{ q: v.fila.codigo }"
-                  class="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold px-3 py-1.5"
-                  title="Ver los movimientos de este material"
-                >
-                  <svg lucideRotateCcwClock [size]="14"></svg>
-                  Movimientos
-                </a>
-                @if (sesion.esAdministrador()) {
-                  <button
-                    type="button"
-                    (click)="abrirMinimos(v)"
-                    class="rounded-lg bg-[#446c96] hover:bg-[#3a5f86] text-white text-xs font-semibold px-3 py-1.5"
+              <div class="flex flex-wrap gap-1.5">
+                @for (a of v.otros; track a.almacenId) {
+                  <span
+                    [class]="
+                      'text-xs rounded px-2 py-0.5 ' +
+                      (a.stock > 0
+                        ? 'bg-blue-50 text-blue-800 border border-blue-200'
+                        : 'bg-slate-50 text-slate-400')
+                    "
                   >
-                    Mínimos
-                  </button>
+                    {{ corto(a.almacen) }}: <span class="font-semibold">{{ a.stock }}</span>
+                  </span>
+                } @empty {
+                  <span class="text-xs text-slate-400">No hay otros almacenes</span>
                 }
               </div>
-            </td>
-          </tr>
-        } @empty {
-          <tr>
-            <td colspan="5" class="py-10 text-center text-slate-500">
-              <p class="font-semibold text-slate-700">
-                No se encontraron materiales con esos filtros
-              </p>
-              <p class="text-xs mt-1">
-                Prueba limpiando la búsqueda o cambiando el almacén seleccionado.
-              </p>
+            }
+          </div>
+
+          <div class="flex flex-wrap gap-2">
+            <a
+              [routerLink]="['/historial']"
+              [queryParams]="{ q: v.fila.codigo }"
+              class="flex-1 min-w-32 inline-flex items-center justify-center gap-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold py-2.5"
+            >
+              <svg lucideRotateCcwClock [size]="15"></svg>
+              Movimientos
+            </a>
+            @if (sesion.esAdministrador()) {
               <button
                 type="button"
-                (click)="limpiarFiltros()"
-                class="mt-4 rounded-lg bg-[#446c96] hover:bg-[#3a5f86] text-white text-xs font-semibold px-4 py-2"
+                (click)="abrirMinimos(v)"
+                class="flex-1 min-w-32 rounded-lg bg-[#446c96] hover:bg-[#3a5f86] text-white text-sm font-semibold py-2.5"
               >
-                Restablecer filtros
+                Mínimos
               </button>
-            </td>
+            }
+          </div>
+        </div>
+      } @empty {
+        <div class="py-10 text-center text-slate-500">
+          <p class="font-semibold text-slate-700">No se encontraron materiales con esos filtros</p>
+          <p class="text-xs mt-1">
+            Prueba limpiando la búsqueda o cambiando el almacén seleccionado.
+          </p>
+          <button
+            type="button"
+            (click)="limpiarFiltros()"
+            class="mt-4 rounded-lg bg-[#446c96] hover:bg-[#3a5f86] text-white text-xs font-semibold px-4 py-2"
+          >
+            Restablecer filtros
+          </button>
+        </div>
+      }
+    </div>
+
+    <!-- Tabla: cuando el ancho alcanza -->
+    <div class="hidden @4xl:block overflow-x-auto">
+      <table class="w-full text-left text-sm">
+        <thead class="bg-slate-100 text-xs uppercase text-slate-500">
+          <tr>
+            <th class="py-3 px-3 font-semibold">Código</th>
+            <th class="py-3 px-3 font-semibold">Material / unidad</th>
+            <th class="py-3 px-3 font-semibold">{{ columnaDesglose() }}</th>
+            <th class="py-3 px-3 font-semibold">{{ columnaStock() }}</th>
+            <th class="py-3 px-3 font-semibold text-right">Acciones</th>
           </tr>
-        }
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          @for (v of filas(); track v.fila.materialId) {
+            <tr class="border-b border-slate-200">
+              <td class="py-3 px-3 font-mono text-xs text-emerald-700 whitespace-nowrap">
+                {{ v.fila.codigo }}
+              </td>
+
+              <td class="py-3 px-3">
+                <p class="font-medium">{{ v.fila.nombre }}</p>
+                <p class="text-xs text-slate-500">Unidad: {{ v.fila.unidad }}</p>
+              </td>
+
+              <!-- Desglose: por almacén (con su propio estado) o disponibilidad en los demás -->
+              <td class="py-3 px-3">
+                @if (!almacen()) {
+                  <div class="flex flex-wrap gap-1.5">
+                    @for (a of v.fila.almacenes; track a.almacenId) {
+                      <span
+                        [class]="
+                          'inline-flex items-center gap-1 text-xs rounded px-2 py-0.5 ' +
+                          chipAlmacen(a)
+                        "
+                        [title]="tituloAlmacen(a, v.fila.unidad)"
+                      >
+                        {{ corto(a.almacen) }}: <span class="font-semibold">{{ a.stock }}</span>
+                      </span>
+                    }
+                  </div>
+                  @if (v.estado === 'NORMAL' && v.enAlerta.length > 0) {
+                    <p class="mt-1.5 flex items-center gap-1 text-[11px] text-amber-700">
+                      <svg lucideTriangleAlert [size]="13" class="shrink-0"></svg>
+                      <span
+                        >Requiere reposición en: <strong>{{ nombresEnAlerta(v) }}</strong></span
+                      >
+                    </p>
+                  }
+                } @else {
+                  <div class="flex flex-wrap gap-1.5">
+                    @for (a of v.otros; track a.almacenId) {
+                      <span
+                        [class]="
+                          'text-xs rounded px-2 py-0.5 ' +
+                          (a.stock > 0
+                            ? 'bg-blue-50 text-blue-800 border border-blue-200'
+                            : 'bg-slate-50 text-slate-400')
+                        "
+                      >
+                        {{ corto(a.almacen) }}: <span class="font-semibold">{{ a.stock }}</span>
+                      </span>
+                    } @empty {
+                      <span class="text-xs text-slate-400">No hay otros almacenes</span>
+                    }
+                  </div>
+                }
+              </td>
+
+              <!-- Stock frente al mínimo de la vista -->
+              <td class="py-3 px-3 min-w-44">
+                <div class="flex items-center justify-between gap-3">
+                  <p>
+                    <span class="text-lg font-bold">{{ v.stock }}</span>
+                    <span class="text-xs text-slate-500">
+                      {{ v.fila.unidad }} ·
+                      {{ v.estado === 'SIN_MINIMO' ? 'sin mínimo' : 'mín. ' + v.minimo }}</span
+                    >
+                  </p>
+                  <span
+                    [class]="'text-xs font-semibold rounded-full px-2.5 py-1 ' + chip[v.estado]"
+                  >
+                    {{ etiqueta[v.estado] }}
+                  </span>
+                </div>
+                <p [class]="'mt-1 text-xs font-medium ' + claseMargen(v.estado)">
+                  {{ margen(v) }}
+                </p>
+              </td>
+
+              <td class="py-3 px-3 text-right">
+                <div class="flex flex-col items-end gap-1.5">
+                  <a
+                    [routerLink]="['/historial']"
+                    [queryParams]="{ q: v.fila.codigo }"
+                    class="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold px-3 py-1.5"
+                    title="Ver los movimientos de este material"
+                  >
+                    <svg lucideRotateCcwClock [size]="14"></svg>
+                    Movimientos
+                  </a>
+                  @if (sesion.esAdministrador()) {
+                    <button
+                      type="button"
+                      (click)="abrirMinimos(v)"
+                      class="rounded-lg bg-[#446c96] hover:bg-[#3a5f86] text-white text-xs font-semibold px-3 py-1.5"
+                    >
+                      Mínimos
+                    </button>
+                  }
+                </div>
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="5" class="py-10 text-center text-slate-500">
+                <p class="font-semibold text-slate-700">
+                  No se encontraron materiales con esos filtros
+                </p>
+                <p class="text-xs mt-1">
+                  Prueba limpiando la búsqueda o cambiando el almacén seleccionado.
+                </p>
+                <button
+                  type="button"
+                  (click)="limpiarFiltros()"
+                  class="mt-4 rounded-lg bg-[#446c96] hover:bg-[#3a5f86] text-white text-xs font-semibold px-4 py-2"
+                >
+                  Restablecer filtros
+                </button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
   </div>
 </section>
 

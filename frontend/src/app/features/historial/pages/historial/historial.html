@@ -95,8 +95,8 @@
   </div>
 </section>
 
-<!-- Tabla -->
-<section class="bg-white rounded-2xl shadow-md p-6">
+<!-- Listado -->
+<section class="bg-white rounded-2xl shadow-md p-5 sm:p-6">
   <div class="flex items-center justify-between mb-4">
     <h2 class="text-lg font-bold text-[#16304f]">Operaciones registradas</h2>
     <span class="text-sm text-slate-500">
@@ -104,58 +104,75 @@
     </span>
   </div>
 
-  <div class="overflow-x-auto">
-    <table class="w-full text-left text-sm">
-      <thead class="bg-slate-100 text-xs uppercase text-slate-500">
-        <tr>
-          <th class="py-3 px-3 font-semibold">Operación</th>
-          <th class="py-3 px-3 font-semibold">Fecha</th>
-          <th class="py-3 px-3 font-semibold">Almacén</th>
-          <th class="py-3 px-3 font-semibold">Documento</th>
-          <th class="py-3 px-3 font-semibold">Materiales</th>
-          <th class="py-3 px-3 font-semibold">Registrado por</th>
-          <th class="py-3 px-3"></th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (o of filas(); track o.tipo + o.id) {
-          <tr class="border-b border-slate-200">
-            <td class="py-3 px-3">
-              <div class="flex items-center gap-3">
-                <span [class]="'w-1.5 h-8 rounded shrink-0 ' + barra[o.tipo]"></span>
-                <span class="font-semibold whitespace-nowrap">{{ titulo(o) }}</span>
-              </div>
-            </td>
-            <td class="py-3 px-3 whitespace-nowrap">{{ o.fecha }}</td>
-            <td class="py-3 px-3">{{ resumenAlmacen(o) }}</td>
-            <td class="py-3 px-3">
-              {{ o.documento || '—' }}
-              @if (o.tercero) {
-                <p class="text-xs text-slate-500">{{ o.tercero }}</p>
-              }
-            </td>
-            <td class="py-3 px-3">{{ items(o) }}</td>
-            <td class="py-3 px-3">{{ o.registradoPor }}</td>
-            <td class="py-3 px-3 text-right">
-              <button
-                type="button"
-                (click)="seleccionada.set(o)"
-                class="bg-slate-200 hover:bg-slate-300 text-xs font-semibold rounded-lg px-4 py-2"
-              >
-                Ver detalle
-              </button>
-            </td>
-          </tr>
-        } @empty {
+  <div class="@container">
+    <!-- Tarjetas: cuando el ancho disponible no alcanza para la tabla -->
+    <div class="@3xl:hidden">
+      @for (o of filas(); track o.tipo + o.id) {
+        <app-fila-operacion [operacion]="o" [extras]="true" (detalle)="seleccionada.set(o)" />
+      } @empty {
+        <div class="py-10 text-center text-slate-500">
+          <p>No se encontraron operaciones con esos filtros.</p>
+          <p class="text-xs">Prueba con «Limpiar filtros».</p>
+        </div>
+      }
+    </div>
+
+    <!-- Tabla: cuando el ancho alcanza -->
+    <div class="hidden @3xl:block overflow-x-auto">
+      <table class="w-full text-left text-sm">
+        <thead class="bg-slate-100 text-xs uppercase text-slate-500">
           <tr>
-            <td colspan="7" class="py-10 text-center text-slate-500">
-              <p>No se encontraron operaciones con esos filtros.</p>
-              <p class="text-xs">Prueba con «Limpiar filtros».</p>
-            </td>
+            <th class="py-3 px-3 font-semibold">Operación</th>
+            <th class="py-3 px-3 font-semibold">Almacén</th>
+            <th class="py-3 px-3 font-semibold">Documento</th>
+            <th class="py-3 px-3 font-semibold">Materiales</th>
+            <th class="py-3 px-3"></th>
           </tr>
-        }
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          @for (o of filas(); track o.tipo + o.id) {
+            <tr class="border-b border-slate-200">
+              <td class="py-3 px-3">
+                <div class="flex items-center gap-3">
+                  <span [class]="'w-1.5 h-9 rounded shrink-0 ' + barra[o.tipo]"></span>
+                  <div>
+                    <p class="font-semibold whitespace-nowrap">{{ titulo(o) }}</p>
+                    <p class="text-xs text-slate-500">{{ o.fecha }}</p>
+                  </div>
+                </div>
+              </td>
+              <td class="py-3 px-3">{{ resumenAlmacen(o) }}</td>
+              <td class="py-3 px-3">
+                {{ o.documento || '—' }}
+                @if (o.tercero) {
+                  <p class="text-xs text-slate-500">{{ o.tercero }}</p>
+                }
+              </td>
+              <td class="py-3 px-3">
+                {{ items(o) }}
+                <p class="text-xs text-slate-500">Por {{ o.registradoPor }}</p>
+              </td>
+              <td class="py-3 px-3 text-right">
+                <button
+                  type="button"
+                  (click)="seleccionada.set(o)"
+                  class="bg-slate-200 hover:bg-slate-300 text-xs font-semibold rounded-lg px-4 py-2"
+                >
+                  Ver detalle
+                </button>
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="5" class="py-10 text-center text-slate-500">
+                <p>No se encontraron operaciones con esos filtros.</p>
+                <p class="text-xs">Prueba con «Limpiar filtros».</p>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
   </div>
 </section>
 

@@ -18,6 +18,8 @@ import {
 })
 export class FilaOperacion {
   operacion = input.required<Operacion>();
+  // Historial: muestra además el tercero y quién registró la operación, y el botón a todo el ancho
+  extras = input(false);
   detalle = output<Operacion>();
 
   barra = COLOR_BARRA;
